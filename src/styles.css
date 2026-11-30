@@ -353,38 +353,144 @@ button.pill { cursor: pointer; }
 .path-companion {
   pointer-events: none;
   user-select: none;
+  overflow: visible;
+}
+.path-companion-stage {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  /* Room for hop + wing frames so parents with overflow don't clip the character */
+  padding: 10px 8px 6px;
+  overflow: visible;
+}
+.path-companion-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 42%;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(28, 36, 48, 0.14);
+  transform: translateX(-50%) scaleX(1);
+  transform-origin: center;
+  animation: companion-shadow-idle 2.4s ease-in-out infinite;
+  z-index: 0;
+}
+.path-companion-motion {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  transform-origin: 50% 85%;
+  animation: companion-bob 2.4s ease-in-out infinite;
+}
+.path-companion-squash {
+  width: 100%;
+  transform-origin: 50% 90%;
+  animation: companion-breathe 2.4s ease-in-out infinite;
+}
+.path-companion-sprite {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
 }
 .path-companion-img {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 16px;
-  transform-origin: 70% 40%;
-  animation: companion-idle 3.2s ease-in-out infinite;
+  /* No radius: rounded corners were clipping wing tips on the small mobile slot */
+  border-radius: 0;
+  background: transparent;
 }
-.path-companion[data-mood="celebrate"] .path-companion-img {
-  animation: companion-celebrate 1.4s ease-out;
+.path-companion-sprite .path-companion-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 90ms linear;
 }
+.path-companion-sprite .path-companion-img[data-active="true"] {
+  opacity: 1;
+}
+.path-companion[data-mood="celebrate"] .path-companion-motion {
+  animation: companion-hop 1.4s ease-out;
+}
+.path-companion[data-mood="celebrate"] .path-companion-squash {
+  animation: companion-celebrate-squash 1.4s ease-out;
+}
+.path-companion[data-mood="celebrate"] .path-companion-shadow {
+  animation: companion-shadow-hop 1.4s ease-out;
+}
+.path-companion-spark {
+  position: absolute;
+  inset: 8% 12% 28%;
+  pointer-events: none;
+  z-index: 2;
+}
+.path-companion-spark i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  opacity: 0;
+  animation: companion-spark 1.4s ease-out both;
+}
+.path-companion-spark i:nth-child(1) { left: 12%; top: 28%; animation-delay: 0.05s; }
+.path-companion-spark i:nth-child(2) { right: 10%; top: 18%; background: var(--coral); animation-delay: 0.18s; }
+.path-companion-spark i:nth-child(3) { left: 48%; top: 6%; width: 5px; height: 5px; background: var(--green); animation-delay: 0.28s; }
+
 .path-companion-mobile {
-  width: 88px;
-  margin: 12px auto 0;
+  width: min(128px, 42vw);
+  max-width: 148px;
+  margin: 4px auto 8px;
+  flex: none;
 }
 .path-companion-aside {
-  width: min(148px, 70%);
-  margin: 0 auto 14px;
+  width: min(168px, 78%);
+  margin: 0 auto 10px;
 }
-@keyframes companion-idle {
-  0%, 100% { transform: rotate(0deg) translateY(0); }
-  35% { transform: rotate(-5deg) translateY(0); }
-  50% { transform: rotate(4deg) translateY(-2px); }
-  65% { transform: rotate(-2deg) translateY(0); }
+
+@keyframes companion-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
 }
-@keyframes companion-celebrate {
-  0% { transform: scale(1) rotate(0deg) translateY(0); }
-  18% { transform: scale(1.08) rotate(-10deg) translateY(-8px); }
-  36% { transform: scale(1.06) rotate(12deg) translateY(-12px); }
-  54% { transform: scale(1.08) rotate(-8deg) translateY(-6px); }
-  100% { transform: scale(1) rotate(0deg) translateY(0); }
+@keyframes companion-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.015, 0.985); }
+}
+@keyframes companion-shadow-idle {
+  0%, 100% { transform: translateX(-50%) scaleX(1); opacity: 0.55; }
+  50% { transform: translateX(-50%) scaleX(0.86); opacity: 0.35; }
+}
+@keyframes companion-hop {
+  0% { transform: translateY(0); }
+  18% { transform: translateY(3px); }
+  40% { transform: translateY(-16px); }
+  62% { transform: translateY(-10px); }
+  82% { transform: translateY(-2px); }
+  100% { transform: translateY(0); }
+}
+@keyframes companion-celebrate-squash {
+  0% { transform: scale(1, 1); }
+  18% { transform: scale(1.06, 0.92); }
+  40% { transform: scale(0.96, 1.08); }
+  62% { transform: scale(1.03, 0.97); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes companion-shadow-hop {
+  0% { transform: translateX(-50%) scaleX(1); opacity: 0.55; }
+  18% { transform: translateX(-50%) scaleX(1.12); opacity: 0.65; }
+  40% { transform: translateX(-50%) scaleX(0.62); opacity: 0.22; }
+  62% { transform: translateX(-50%) scaleX(0.78); opacity: 0.32; }
+  100% { transform: translateX(-50%) scaleX(1); opacity: 0.55; }
+}
+@keyframes companion-spark {
+  0% { opacity: 0; transform: translateY(6px) scale(0.4); }
+  30% { opacity: 1; transform: translateY(-4px) scale(1); }
+  100% { opacity: 0; transform: translateY(-18px) scale(0.2); }
 }
 
 .stats {
@@ -679,6 +785,11 @@ button.pill { cursor: pointer; }
   *, *::before, *::after {
     animation: none !important;
     transition: none !important;
+  }
+  .path-companion-spark { display: none; }
+  .path-companion-shadow {
+    opacity: 0.4;
+    transform: translateX(-50%) scaleX(1);
   }
 }
 
