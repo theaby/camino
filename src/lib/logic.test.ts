@@ -266,7 +266,7 @@ describe('course', () => {
         if (exercise.type === 'match') expect(exercise.pairs).toHaveLength(4)
       }
     }
-    expect([...types].sort()).toEqual(['bank', 'choice', 'conjugate', 'listen', 'match', 'read', 'speak', 'type'])
+    expect([...types].sort()).toEqual(['bank', 'choice', 'conjugate', 'dictation', 'listen', 'match', 'read', 'speak', 'type'])
     expect(lessons.slice(0, 12).map((lesson) => lesson.id)).toEqual([
       'greetings-hello',
       'greetings-how',

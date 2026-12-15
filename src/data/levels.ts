@@ -19,6 +19,7 @@ import {
   c2PolishUnits,
   polishVocab,
 } from './polish'
+import { withDictation } from './dictation'
 import type { Level, Vocab } from './types'
 
 export const vocab: Vocab[] = [
@@ -37,7 +38,7 @@ export const vocab: Vocab[] = [
   ...polishVocab,
 ]
 
-export const levels: Level[] = [
+export const levels: Level[] = withDictation([
   {
     id: 'A1',
     title: 'A1 · Beginner',
@@ -80,4 +81,4 @@ export const levels: Level[] = [
       'Textual cohesion and style, idioms, abstract debate, professional and academic genres, irony and hedging, upper-band grammar and functions, and precision editing.',
     units: [...c2Units, ...c2PolishUnits],
   },
-]
+])

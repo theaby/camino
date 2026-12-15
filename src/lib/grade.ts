@@ -13,6 +13,7 @@ export type Draft =
   | { kind: 'match'; mistakes: number }
   | { kind: 'read'; value: string }
   | { kind: 'conjugate'; value: string }
+  | { kind: 'dictation'; value: string }
 
 export type Settlement = {
   correct: boolean
@@ -36,6 +37,7 @@ export function draftReady(draft: Draft | null): boolean {
       return draft.value.length > 0
     case 'type':
     case 'conjugate':
+    case 'dictation':
       return draft.value.trim().length > 0
     case 'read':
       return draft.value.length > 0
@@ -75,7 +77,10 @@ export function settleExercise(exercise: Exercise, draft: Draft): Settlement {
       skipped: true,
       heart: false,
       grades: [],
-      line: 'No heart lost. Speaking is optional when the mic is unavailable.',
+      line:
+        exercise.type === 'dictation'
+          ? 'No heart lost. Dictation needs Spanish audio, which this device can’t play.'
+          : 'No heart lost. Speaking is optional when the mic is unavailable.',
     }
   }
 
@@ -145,6 +150,11 @@ export function settleExercise(exercise: Exercise, draft: Draft): Settlement {
     return typedSettlement(ids, draft.value, exercise.answer, exercise.accept ?? [])
   }
 
+  if (exercise.type === 'dictation' && draft.kind === 'dictation') {
+    const typed = typedSettlement(ids, draft.value, exercise.phrase)
+    return { ...typed, line: `${exercise.phrase} — ${exercise.translation}` }
+  }
+
   if (exercise.type === 'match' && draft.kind === 'match') {
     const correct = draft.mistakes === 0
     return {
@@ -185,6 +195,8 @@ export function exerciseKicker(exercise: Exercise): string {
       return exercise.task ?? 'Read'
     case 'conjugate':
       return 'Conjugate'
+    case 'dictation':
+      return 'Type what you hear'
   }
 }
 

@@ -417,6 +417,7 @@ function promptFor(exercise: Exercise): { text: string; lang?: string } | null {
         ? { text: exercise.question, lang: exercise.questionLang ?? 'en' }
         : { text: 'What does this mean?', lang: 'en' }
     case 'speak':
+    case 'dictation':
       return null
     case 'read':
       return { text: exercise.question, lang: exercise.questionLang ?? 'en' }
@@ -441,6 +442,8 @@ function footerHint(exercise: Exercise): string {
         : 'Type the English, then check.'
     case 'conjugate':
       return 'Type the form. A missing accent still counts, and we will flag it. ñ has to be ñ.'
+    case 'dictation':
+      return 'Type the Spanish you hear. A missing accent still counts, and we will flag it. ñ has to be ñ.'
     default:
       return 'Choose an answer, then check.'
   }
@@ -449,7 +452,7 @@ function footerHint(exercise: Exercise): string {
 function canCheck(draft: Draft | null): boolean {
   if (!draft || draft.kind === 'match' || draft.kind === 'speak-skip') return false
   if (draft.kind === 'bank') return draft.values.length > 0
-  if (draft.kind === 'type' || draft.kind === 'conjugate') return draft.value.trim().length > 0
+  if (draft.kind === 'type' || draft.kind === 'conjugate' || draft.kind === 'dictation') return draft.value.trim().length > 0
   if (draft.kind === 'read') return draft.value.length > 0
   if (draft.kind === 'speak') return draft.transcript.trim().length > 0
   return draft.value.length > 0
