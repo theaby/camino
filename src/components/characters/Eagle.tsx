@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import './characters.css'
 
 export type EagleMood = 'idle' | 'talk' | 'cheer' | 'worried' | 'fly'
@@ -10,103 +11,104 @@ type Props = {
   label?: string
 }
 
-const FEATHER = '#c98a3a'
-const FEATHER_DARK = '#a2672a'
-const BELLY = '#f4ddae'
-const HEAD = '#fff6e6'
-const BEAK = '#f5a524'
-const BEAK_DARK = '#d9820f'
 const INK = '#1c2430'
+const BODY = '#d9822b'
+const BODY_DARK = '#a55a1d'
+const CREST = '#8a4413'
+const CREAM = '#ffe6bf'
+const BEAK = '#ffc233'
+const BEAK_DARK = '#e8920c'
 const SCARF = '#1f7a4d'
 const SCARF_DARK = '#145c38'
 
-/** Soft brows set high, big shiny eyes, rounded head feathers, a small hooked beak. */
-function FriendlyFace() {
-  return (
-    <>
-      <path d="M66 54 C52 44 46 58 58 64 C46 64 48 78 62 76 Z" fill={HEAD} />
-      <path d="M134 54 C148 44 154 58 142 64 C154 64 152 78 138 76 Z" fill={HEAD} />
-      <circle cx="100" cy="78" r="44" fill={HEAD} />
-      <circle cx="68" cy="94" r="8" fill="#f6a8a0" opacity="0.6" />
-      <circle cx="132" cy="94" r="8" fill="#f6a8a0" opacity="0.6" />
-      <g className="char-eyes">
-        <g className="char-eye">
-          <ellipse cx="82" cy="78" rx="9" ry="11" fill={INK} />
-          <circle cx="85" cy="73" r="3.6" fill="#fff" />
-          <circle cx="79.5" cy="83" r="1.6" fill="#fff" />
-        </g>
-        <g className="char-eye">
-          <ellipse cx="118" cy="78" rx="9" ry="11" fill={INK} />
-          <circle cx="121" cy="73" r="3.6" fill="#fff" />
-          <circle cx="115.5" cy="83" r="1.6" fill="#fff" />
-        </g>
-      </g>
-      <path className="char-happy-eyes" d="M73 80 q9 -11 18 0 M109 80 q9 -11 18 0" stroke={INK} strokeWidth="4.5" fill="none" strokeLinecap="round" />
-      <g className="char-brows" stroke="#b9865a" strokeWidth="4" strokeLinecap="round" fill="none">
-        <path className="char-brow char-brow-left" d="M73 58 Q82 52 91 57" />
-        <path className="char-brow char-brow-right" d="M109 57 Q118 52 127 58" />
-      </g>
-      <path className="eagle-beak-lower" d="M92 99 Q100 104 107 101 Q103 110 97 109 Q93 106 92 99 Z" fill={BEAK_DARK} />
-      <path d="M88 91 Q100 82 112 90 Q116 99 109 106 Q106 100 100 99 Q91 99 88 91 Z" fill={BEAK} />
-    </>
-  )
-}
-
 /**
- * Cami, Camino's eagle. Vector art, so every part moves on its own: the moods are CSS
- * animations on named parts (wings, beak, eyes, brows), switched with data-mood.
+ * Cami, Camino's eagle: a round amber cartoon eagle with a swept-back crest and a green
+ * scarf. Vector art, so every part moves on its own: the moods are CSS animations on
+ * named parts (wings, beak, eyes, brows), switched with data-mood.
  */
 export function Eagle({ mood = 'idle', size = 160, className = '', label }: Props) {
+  // Several eagles can share a page, so the eye clip needs its own id.
+  const eyeClip = `cami-eyes-${useId().replace(/:/g, '')}`
   return (
     <svg
       className={`char eagle ${className}`}
       data-mood={mood}
-      viewBox="0 0 200 220"
+      viewBox="0 0 200 222"
       width={size}
-      height={(size * 220) / 200}
+      height={(size * 222) / 200}
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <ellipse className="char-shadow" cx="100" cy="210" rx="46" ry="7" fill={INK} opacity="0.12" />
+      <defs>
+        <clipPath id={eyeClip}>
+          <ellipse cx="80" cy="82" rx="16" ry="20" />
+          <ellipse cx="120" cy="82" rx="16" ry="20" />
+        </clipPath>
+      </defs>
+      <ellipse className="char-shadow" cx="100" cy="214" rx="48" ry="6" fill={INK} opacity="0.12" />
       <g className="char-rig">
-        <g className="eagle-feet">
-          <path d="M80 192 q-6 10 -12 12 h10 l4 -4 l4 4 h8 q-6 -4 -6 -12 z" fill={BEAK_DARK} />
-          <path d="M120 192 q6 10 12 12 h-10 l-4 -4 l-4 4 h-8 q6 -4 6 -12 z" fill={BEAK_DARK} />
-        </g>
+        <path d="M78 196 L64 214 L86 206 L100 216 L114 206 L136 214 L122 196 Z" fill={BODY_DARK} />
         <g className="char-body">
-          <g className="eagle-wing eagle-wing-left">
-            <path
-              d="M56 118 C30 126 20 160 30 192 C38 186 44 182 52 184 C48 176 54 170 60 170 C58 158 64 140 70 128 Z"
-              fill={FEATHER_DARK}
-            />
-            <path d="M40 176 q6 -16 18 -24 M36 160 q8 -14 22 -20" stroke={FEATHER} strokeWidth="4" fill="none" strokeLinecap="round" />
-          </g>
-          <g className="eagle-wing eagle-wing-right">
-            <path
-              d="M144 118 C170 126 180 160 170 192 C162 186 156 182 148 184 C152 176 146 170 140 170 C142 158 136 140 130 128 Z"
-              fill={FEATHER_DARK}
-            />
-            <path d="M160 176 q-6 -16 -18 -24 M164 160 q-8 -14 -22 -20" stroke={FEATHER} strokeWidth="4" fill="none" strokeLinecap="round" />
-          </g>
-          <ellipse cx="100" cy="150" rx="56" ry="50" fill={FEATHER} />
-          <ellipse cx="100" cy="160" rx="34" ry="34" fill={BELLY} />
+          <path d="M100 118 C142 118 160 144 160 170 C160 196 134 206 100 206 C66 206 40 196 40 170 C40 144 58 118 100 118 Z" fill={BODY} />
+          <ellipse cx="100" cy="176" rx="32" ry="24" fill={CREAM} />
           <path
-            d="M88 150 l6 6 l6 -6 M100 166 l6 6 l6 -6 M84 170 l6 6 l6 -6"
-            stroke="#e2bd84"
-            strokeWidth="3"
+            d="M90 172 l6 5 l6 -5 M100 184 l6 5 l6 -5"
+            stroke="#f0c48a"
+            strokeWidth="3.5"
             fill="none"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
+          <g className="eagle-feet">
+            <path d="M74 198 h18 v5 l5 7 h-8 l-3 -4 l-3 4 h-8 l-3 -4 l-3 4 h-5 l5 -7 z" fill={BEAK_DARK} />
+            <path d="M108 198 h18 v5 l5 7 h-5 l-3 -4 l-3 4 h-8 l-3 -4 l-3 4 h-8 l5 -7 z" fill={BEAK_DARK} />
+          </g>
+          <g className="eagle-wing eagle-wing-left">
+            <path d="M52 140 C32 144 18 160 14 178 L26 172 L20 188 L34 178 L34 192 L46 178 C54 166 58 152 58 142 Z" fill={BODY_DARK} />
+          </g>
+          <g className="eagle-wing eagle-wing-right">
+            <path d="M148 140 C168 144 182 160 186 178 L174 172 L180 188 L166 178 L166 192 L154 178 C146 166 142 152 142 142 Z" fill={BODY_DARK} />
+          </g>
           <g className="char-head">
-            <FriendlyFace />
-            <path className="char-sweat" d="M142 46 q9 14 0 20 q-9 -6 0 -20 z" fill="#4fb3e8" />
+            <path
+              d="M86 38 C84 20 96 8 112 8 C104 14 104 20 108 26 C114 12 132 8 146 14 C132 18 128 26 130 34 C140 28 152 30 158 38 C146 40 140 46 138 52 Z"
+              fill={CREST}
+            />
+            <ellipse cx="100" cy="84" rx="64" ry="54" fill={BODY} />
+            <ellipse cx="100" cy="90" rx="50" ry="40" fill={CREAM} />
+            <circle cx="62" cy="104" r="9" fill="#ff8f7a" opacity="0.5" />
+            <circle cx="138" cy="104" r="9" fill="#ff8f7a" opacity="0.5" />
+            <g className="char-eyes">
+              <g className="char-eye">
+                <ellipse cx="80" cy="82" rx="14" ry="18" fill={INK} />
+                <circle cx="85" cy="74" r="5.6" fill="#fff" />
+                <circle cx="75" cy="90" r="2.6" fill="#fff" />
+              </g>
+              <g className="char-eye">
+                <ellipse cx="120" cy="82" rx="14" ry="18" fill={INK} />
+                <circle cx="125" cy="74" r="5.6" fill="#fff" />
+                <circle cx="115" cy="90" r="2.6" fill="#fff" />
+              </g>
+            </g>
+            <g className="eagle-lids" fill={CREAM} clipPath={`url(#${eyeClip})`}>
+              <path d="M60 58 H99 V67 L60 82 Z" />
+              <path d="M101 58 H140 V82 L101 67 Z" />
+            </g>
+            <path className="char-happy-eyes" d="M66 86 q14 -18 28 0 M106 86 q14 -18 28 0" stroke={INK} strokeWidth="6.5" fill="none" strokeLinecap="round" />
+            <g className="char-brows" stroke={CREST} strokeWidth="7" strokeLinecap="round" fill="none">
+              <path className="char-brow char-brow-left" d="M64 56 Q78 46 92 55" />
+              <path className="char-brow char-brow-right" d="M108 55 Q122 46 136 56" />
+            </g>
+            <path className="eagle-mouth" d="M88 112 Q100 120 112 115 Q108 130 99 130 Q90 126 88 112 Z" fill="#8c2f2a" />
+            <path className="eagle-beak-lower" d="M88 110 Q100 120 112 114 Q108 130 98 130 Q90 126 88 110 Z" fill={BEAK_DARK} />
+            <path d="M82 100 Q100 86 118 100 Q124 114 108 126 Q106 114 100 113 Q90 113 82 100 Z" fill={BEAK} />
+            <path className="char-sweat" d="M162 44 q10 15 0 22 q-10 -7 0 -22 z" fill="#2f8fd0" stroke="#fff" strokeWidth="2" />
           </g>
           <g className="eagle-scarf">
-            <path d="M64 112 Q100 128 136 112 L128 124 Q100 138 72 124 Z" fill={SCARF} />
-            <path d="M100 128 L90 150 L104 146 Z" fill={SCARF} />
-            <circle cx="100" cy="128" r="6.5" fill={SCARF_DARK} />
+            <path d="M58 132 Q100 152 142 132 L138 146 Q100 164 62 146 Z" fill={SCARF} />
+            <path d="M100 152 L90 172 L106 168 Z" fill={SCARF} />
+            <circle cx="100" cy="152" r="7" fill={SCARF_DARK} />
           </g>
         </g>
       </g>
