@@ -16,6 +16,8 @@ import { buildReviewRun, dueReviewKeys } from './lib/review'
 import { getFirebase } from './lib/firebase'
 import { userInitials } from './lib/initials'
 import { useSyncedProgress } from './lib/useSyncedProgress'
+import { loadReminder, saveReminder, type ReminderSettings } from './lib/reminders'
+import { usePracticeReminder } from './lib/usePracticeReminder'
 import {
   applyLessonResult,
   applyReviewResult,
@@ -52,6 +54,8 @@ export function App() {
   const [attempt, setAttempt] = useState(0)
   const [reviewRun, setReviewRun] = useState<{ exercises: ReturnType<typeof buildReviewRun>; seed: number } | null>(null)
   const [companionMood, setCompanionMood] = useState<'idle' | 'celebrate'>('idle')
+  const [reminder, setReminder] = useState<ReminderSettings>(loadReminder)
+  usePracticeReminder(reminder, progress.lastPractice, setReminder)
 
   useEffect(() => {
     const sync = () => setRoute(readRoute())
@@ -174,6 +178,11 @@ export function App() {
                   configured={configured}
                   email={user?.email ?? null}
                   syncState={syncState}
+                  reminder={reminder}
+                  onReminderChange={(next) => {
+                    saveReminder(next)
+                    setReminder(next)
+                  }}
                   onToggleSound={() => setProgress((current) => ({ ...current, sound: !current.sound }))}
                   onReset={() => setProgress((current) => resetProgress(current))}
                   onSignOut={() => {

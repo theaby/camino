@@ -4,6 +4,7 @@ import type { SyncState } from '../lib/useSyncedProgress'
 import { currentStreak, dailyXpOn, DAILY_GOAL, FREEZE_EVERY, MAX_FREEZES, type Progress } from '../lib/progress'
 import { dueReviewKeys } from '../lib/review'
 import { navigate } from '../lib/route'
+import { downloadCalendarFile, isTime, notificationsSupported, type ReminderSettings } from '../lib/reminders'
 
 type InstallPrompt = Event & {
   prompt: () => Promise<void>
@@ -16,12 +17,25 @@ type Props = {
   configured: boolean
   email: string | null
   syncState: SyncState
+  reminder: ReminderSettings
+  onReminderChange: (next: ReminderSettings) => void
   onToggleSound: () => void
   onReset: () => void
   onSignOut: () => void
 }
 
-export function ProfileScreen({ progress, today, configured, email, syncState, onToggleSound, onReset, onSignOut }: Props) {
+export function ProfileScreen({
+  progress,
+  today,
+  configured,
+  email,
+  syncState,
+  reminder,
+  onReminderChange,
+  onToggleSound,
+  onReset,
+  onSignOut,
+}: Props) {
   const [confirming, setConfirming] = useState(false)
   const [install, setInstall] = useState<InstallPrompt | null>(null)
   const required = requiredLessons()
@@ -66,6 +80,7 @@ export function ProfileScreen({ progress, today, configured, email, syncState, o
           hold {MAX_FREEZES}.
         </p>
       </section>
+      <ReminderCard reminder={reminder} onChange={onReminderChange} />
       <section className="panel-card">
         <h2>Sound</h2>
         <p>Short tones for right and wrong answers. Spanish audio uses your browser’s voice.</p>
@@ -170,5 +185,59 @@ function Stat({ label, value }: { label: string; value: string }) {
       <span>{label}</span>
       <strong>{value}</strong>
     </div>
+  )
+}
+
+function ReminderCard({ reminder, onChange }: { reminder: ReminderSettings; onChange: (next: ReminderSettings) => void }) {
+  const supported = notificationsSupported()
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
+    supported ? Notification.permission : 'unsupported',
+  )
+  const on = reminder.notify && permission === 'granted'
+
+  async function toggleNotify() {
+    if (on) {
+      onChange({ ...reminder, notify: false })
+      return
+    }
+    const result = permission === 'granted' ? 'granted' : await Notification.requestPermission()
+    setPermission(result)
+    if (result === 'granted') onChange({ ...reminder, notify: true })
+  }
+
+  return (
+    <section className="panel-card reminder-card">
+      <h2>Daily reminder</h2>
+      <label className="reminder-time">
+        <span>Remind me at</span>
+        <input
+          type="time"
+          value={reminder.time}
+          onChange={(event) => {
+            if (isTime(event.target.value)) onChange({ ...reminder, time: event.target.value })
+          }}
+        />
+      </label>
+      <p>
+        <strong>Calendar:</strong> adds a daily event at this time to your phone or computer calendar. This one always
+        arrives, even when Camino is closed.
+      </p>
+      <button type="button" className="btn-quiet" onClick={() => downloadCalendarFile(reminder.time)}>
+        Add to calendar
+      </button>
+      <p>
+        <strong>Notification:</strong> only while Camino is open or in the background on this device, and only on days
+        you haven’t practiced yet. Browsers don’t let a website wake a closed app without a server.
+      </p>
+      {permission === 'unsupported' ? (
+        <p className="fine">This browser can’t show notifications. Use the calendar reminder instead.</p>
+      ) : permission === 'denied' ? (
+        <p className="fine">Notifications are blocked for Camino. Allow them in the browser’s site settings to turn this on.</p>
+      ) : (
+        <button type="button" className="btn-quiet" aria-pressed={on} onClick={() => void toggleNotify()}>
+          {on ? 'Notification on' : 'Notification off'}
+        </button>
+      )}
+    </section>
   )
 }

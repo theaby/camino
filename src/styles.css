@@ -869,3 +869,14 @@ button.pill { cursor: pointer; }
 .dictation-buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .speaker-slow { opacity: 0.9; }
 .dictation-input { resize: none; min-height: 3.2em; line-height: 1.4; font-family: inherit; }
+
+/* Daily reminder */
+.reminder-card .btn-quiet + p { margin-top: 16px; }
+.reminder-time { display: flex; align-items: center; gap: 12px; font-weight: 700; margin-bottom: 4px; }
+.reminder-time input {
+  font: inherit;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}

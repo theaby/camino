@@ -30,6 +30,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,woff2,webmanifest}'],
         navigateFallback: 'index.html',
+        // Opens Camino when a practice reminder is tapped.
+        importScripts: ['notify-sw.js'],
       },
     }),
   ],
