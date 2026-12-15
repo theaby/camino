@@ -59,14 +59,25 @@ function spanishVoice(): SpeechSynthesisVoice | undefined {
   return pickSpanishVoice(window.speechSynthesis.getVoices())
 }
 
-export function speakSpanish(text: string): void {
-  if (!canSpeak()) return
+export type VoiceStyle = { pitch?: number; rate?: number }
+
+/** Speak Spanish aloud. `onEnd` runs when speech finishes, is cancelled, or fails. */
+export function speakSpanish(text: string, style: VoiceStyle = {}, onEnd?: () => void): void {
+  if (!canSpeak()) {
+    onEnd?.()
+    return
+  }
   window.speechSynthesis.cancel()
   const utterance = new SpeechSynthesisUtterance(text)
   const voice = spanishVoice()
   utterance.lang = voice?.lang ?? SPEECH_LANG
-  utterance.rate = 0.92
+  utterance.rate = style.rate ?? 0.92
+  utterance.pitch = style.pitch ?? 1
   if (voice) utterance.voice = voice
+  if (onEnd) {
+    utterance.onend = () => onEnd()
+    utterance.onerror = () => onEnd()
+  }
   window.speechSynthesis.speak(utterance)
 }
 

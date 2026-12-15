@@ -9,6 +9,9 @@ export const XP_LESSON_BONUS = 20
 export const XP_REVIEW = 5
 /** Replaying a finished lesson still counts, but pays less than learning it the first time. */
 export const XP_REPLAY_CORRECT = 3
+/** XP for finishing a story the first time, and for reading it again. */
+export const XP_STORY = 20
+export const XP_STORY_REPLAY = 5
 /** Streak freezes you can hold at once. */
 export const MAX_FREEZES = 2
 /** A freeze is earned each time the streak reaches a multiple of this many days. */
@@ -67,6 +70,8 @@ export type Progress = {
   dailyXp: number
   dailyXpDate: string | null
   completedLessons: string[]
+  /** Ids of stories read to the end. */
+  stories: string[]
   lessonStats: Record<string, LessonStat>
   cards: Record<string, SrsCard>
   sound: boolean
@@ -89,6 +94,7 @@ export function emptyProgress(): Progress {
     dailyXp: 0,
     dailyXpDate: null,
     completedLessons: [],
+    stories: [],
     lessonStats: {},
     cards: {},
     sound: true,
@@ -184,6 +190,7 @@ export function sanitizeProgress(value: unknown): Progress {
     completedLessons: Array.isArray(raw.completedLessons)
       ? raw.completedLessons.filter((item): item is string => typeof item === 'string')
       : [],
+    stories: Array.isArray(raw.stories) ? raw.stories.filter((item): item is string => typeof item === 'string') : [],
     lessonStats:
       raw.lessonStats && typeof raw.lessonStats === 'object'
         ? (raw.lessonStats as Record<string, LessonStat>)
@@ -330,6 +337,20 @@ export function applyReviewResult(
   const xpGained = summary.correct * XP_REVIEW
   next = addXp(next, xpGained, today)
   if (summary.graded > 0) next = bumpStreak(next, today)
+  return { state: next, xpGained }
+}
+
+/** A story read to the end: XP (less on a re-read) and a practice day for the streak. */
+export function applyStoryResult(
+  state: Progress,
+  storyId: string,
+  today: string,
+): { state: Progress; xpGained: number } {
+  const first = !state.stories.includes(storyId)
+  const xpGained = first ? XP_STORY : XP_STORY_REPLAY
+  let next = addXp(state, xpGained, today)
+  next = bumpStreak(next, today)
+  if (first) next = { ...next, stories: [...next.stories, storyId] }
   return { state: next, xpGained }
 }
 

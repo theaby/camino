@@ -103,3 +103,17 @@ export function PersonIcon() {
     </svg>
   )
 }
+
+export function StoryIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+        d="M12 6.5C10 5 7.2 4.6 4.5 5v13c2.7-.4 5.5 0 7.5 1.5 2-1.5 4.8-1.9 7.5-1.5V5c-2.7-.4-5.5 0-7.5 1.5Zm0 0v13"
+      />
+    </svg>
+  )
+}

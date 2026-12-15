@@ -52,6 +52,7 @@ export function normalizeProgress(progress: Progress): Progress {
   return {
     ...progress,
     completedLessons: [...new Set(progress.completedLessons)].sort(),
+    stories: [...new Set(progress.stories)].sort(),
     cards,
     lessonStats,
   }
@@ -99,6 +100,7 @@ export function guestContribution(baseline: Progress | null, current: Progress):
       dailyXpDate:
         current.dailyXpDate && current.dailyXpDate >= (baseline.dailyXpDate ?? '') ? current.dailyXpDate : null,
       completedLessons: current.completedLessons.filter((id) => !known.has(id)),
+      stories: current.stories.filter((id) => !baseline.stories.includes(id)),
       lessonStats,
       cards,
       sound: current.sound,
@@ -170,6 +172,7 @@ export function mergeAccount(remote: Progress, extra: Progress, isDelta: boolean
     freezes: Math.max(remote.freezes, extra.freezes),
     ...daily,
     completedLessons: [...new Set([...remote.completedLessons, ...extra.completedLessons])],
+    stories: [...new Set([...remote.stories, ...extra.stories])],
     lessonStats,
     cards,
     sound: extra.sound,
