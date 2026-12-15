@@ -9,6 +9,7 @@ import {
   applyLessonResult,
   applyReviewResult,
   bumpStreak,
+  currentStreak,
   dailyXpOn,
   dueItemKeys,
   emptyProgress,
@@ -18,11 +19,17 @@ import {
   XP_REPLAY_CORRECT,
 } from './progress'
 import { buildReviewExercises, buildReviewRun, reviewKeyFor } from './review'
+import { buildHintIndex, segmentWithHints } from './hints'
 import { pickSpanishVoice } from './speech'
 import { firstMemory, intervalFor, nextMemory, retrievability } from './srs'
 import { answersMatch, conjugateMatch, markAnswer, normalize, speakMatch } from './text'
 
 describe('answers', () => {
+  it('ignores an ellipsis like other punctuation', () => {
+    expect(normalize('Quizá salga temprano… no: quizá salgo temprano')).toBe(normalize('quiza salga temprano no quiza salgo temprano'))
+    expect(markAnswer('Quizá salga temprano... no, quizá salgo temprano', 'Quizá salga temprano… no: quizá salgo temprano').match).toBe(true)
+  })
+
   it('ignores accents, case, and Spanish punctuation', () => {
     expect(normalize('  ¿Cómo estás? ')).toBe('como estas')
     expect(answersMatch('adios', 'Adiós')).toBe(true)
@@ -71,6 +78,31 @@ describe('streak and review scheduling', () => {
     expect(bumpStreak(first, '2026-11-04').streak).toBe(1)
     expect(bumpStreak(first, '2026-11-05').streak).toBe(2)
     expect(bumpStreak(first, '2026-11-07').streak).toBe(1)
+  })
+
+  it('earns a streak freeze every seven days and spends it on a missed day', () => {
+    let state = emptyProgress()
+    for (let day = 1; day <= 7; day++) state = bumpStreak(state, `2026-11-0${day}`)
+    expect(state).toMatchObject({ streak: 7, freezes: 1 })
+    expect(currentStreak(state, '2026-11-09')).toBe(7)
+    const kept = bumpStreak(state, '2026-11-09')
+    expect(kept).toMatchObject({ streak: 8, freezes: 0 })
+    expect(currentStreak(kept, '2026-11-11')).toBe(0)
+    expect(bumpStreak(kept, '2026-11-11')).toMatchObject({ streak: 1, freezes: 0 })
+  })
+
+  it('holds at most two freezes and resets when the gap is longer than the freezes', () => {
+    let state = emptyProgress()
+    for (let day = 1; day <= 21; day++) state = bumpStreak(state, addDays('2026-11-01', day - 1))
+    expect(state).toMatchObject({ streak: 21, freezes: 2 })
+    expect(bumpStreak(state, addDays(state.lastPractice!, 3))).toMatchObject({ streak: 22, freezes: 0 })
+    expect(bumpStreak(state, addDays(state.lastPractice!, 4))).toMatchObject({ streak: 1, freezes: 2 })
+    expect(sanitizeProgress({ freezes: 9 }).freezes).toBe(2)
+  })
+
+  it('ends the streak when the clock goes back past the last practice', () => {
+    const state = { ...emptyProgress(), streak: 5, freezes: 1, lastPractice: '2026-11-12' }
+    expect(bumpStreak(state, '2026-11-11')).toMatchObject({ streak: 1, lastPractice: '2026-11-11' })
   })
 
   it('schedules misses now, and brings back right answers too', () => {
@@ -244,7 +276,7 @@ describe('course', () => {
         if (exercise.type === 'match') expect(exercise.pairs).toHaveLength(4)
       }
     }
-    expect([...types].sort()).toEqual(['bank', 'choice', 'conjugate', 'listen', 'match', 'read', 'speak', 'type'])
+    expect([...types].sort()).toEqual(['bank', 'choice', 'conjugate', 'dictation', 'listen', 'match', 'read', 'speak', 'type'])
     expect(lessons.slice(0, 12).map((lesson) => lesson.id)).toEqual([
       'greetings-hello',
       'greetings-how',
@@ -330,3 +362,49 @@ describe('speech', () => {
     expect(pickSpanishVoice([{ lang: 'en-GB' }])).toBeUndefined()
   })
 })
+
+describe('tap for meaning', () => {
+  const index = buildHintIndex([
+    { id: 'hola', es: 'hola', en: 'hello' },
+    { id: 'como-estas', es: '¿Cómo estás?', en: 'How are you?' },
+    { id: 'cafe', es: 'el café', en: 'coffee' },
+    { id: 'tu', es: 'tú / usted', en: 'you' },
+  ])
+
+  it('marks known words and the longest known phrase', () => {
+    const segments = segmentWithHints('Hola, ¿cómo estás? Quiero café.', index)
+    const hinted = segments.filter((segment) => segment.hint).map((segment) => [segment.text, segment.hint!.en])
+    expect(hinted).toEqual([
+      ['Hola', 'hello'],
+      ['cómo estás', 'How are you?'],
+      ['café', 'coffee'],
+    ])
+    expect(segments.map((segment) => segment.text).join('')).toBe('Hola, ¿cómo estás? Quiero café.')
+    expect(segmentWithHints('Usted', index).some((segment) => segment.hint)).toBe(false)
+  })
+
+  it('gives no hint when the hint would be the whole answer', () => {
+    expect(segmentWithHints('¿Cómo estás?', index).some((segment) => segment.hint)).toBe(false)
+    expect(segmentWithHints('Hola', index).some((segment) => segment.hint)).toBe(false)
+    expect(segmentWithHints('Hola, tú', index).filter((segment) => segment.hint)).toHaveLength(2)
+  })
+
+  it('keeps words apart that differ only by an accent', () => {
+    const accents = buildHintIndex([
+      { id: 'si-yes', es: 'sí', en: 'yes' },
+      { id: 'el-pronoun', es: 'él', en: 'he' },
+      { id: 'te', es: 'té', en: 'tea' },
+      { id: 'the', es: 'el', en: 'the' },
+    ])
+    const hinted = segmentWithHints('Si él quiere té, el té.', accents)
+      .filter((segment) => segment.hint)
+      .map((segment) => [segment.text, segment.hint!.en])
+    expect(hinted).toEqual([
+      ['él', 'he'],
+      ['té', 'tea'],
+      ['el', 'the'],
+      ['té', 'tea'],
+    ])
+  })
+})
+

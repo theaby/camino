@@ -1,0 +1,96 @@
+/*
+ * Character rigs. Each part rotates or scales around its own box, and the mood on the
+ * <svg data-mood> picks which animations run. Shared by Cami the eagle and the story cast.
+ */
+.char { display: block; overflow: visible; }
+.char * { transform-box: fill-box; }
+
+.char-rig { transform-origin: 50% 100%; }
+.char-body { transform-origin: 50% 100%; animation: char-breathe 2.6s ease-in-out infinite; }
+.char-head { transform-origin: 50% 90%; }
+.char-eye { transform-origin: 50% 50%; animation: char-blink 4.2s infinite; }
+.char-eyes { transform-origin: 50% 50%; }
+.char-happy-eyes,
+.char-sweat,
+.eagle-mouth,
+.eagle-lids,
+.char-mouth-open { opacity: 0; }
+.char-brows { opacity: 0.85; }
+.char-brow-left { transform-origin: 100% 50%; }
+.char-brow-right { transform-origin: 0% 50%; }
+
+/* Eagle parts */
+.eagle-wing-left { transform-origin: 85% 10%; animation: eagle-wing-rest-l 2.6s ease-in-out infinite; }
+.eagle-wing-right { transform-origin: 15% 10%; animation: eagle-wing-rest-r 2.6s ease-in-out infinite; }
+.eagle-beak-lower { transform-origin: 10% 10%; }
+.eagle-feet { transform-origin: 50% 0%; }
+
+/* Talking: the eagle's lower beak and a person's mouth open and close. */
+.char[data-mood='talk'] .eagle-beak-lower { animation: eagle-beak-talk 0.32s ease-in-out infinite; }
+.char[data-mood='talk'] .char-head { animation: char-nod 1.3s ease-in-out infinite; }
+.char[data-mood='talk'] .eagle-mouth,
+.char[data-mood='cheer'] .eagle-mouth { opacity: 1; }
+.char[data-mood='talk'] .eagle-beak-lower { transform: rotate(16deg); }
+.char[data-mood='talk'] .eagle-wing-right { animation: none; transform: rotate(-55deg); }
+.char[data-mood='talk'] .char-mouth-closed { opacity: 0; }
+.char[data-mood='talk'] .char-mouth-open { opacity: 1; transform-origin: 50% 30%; animation: char-mouth-talk 0.3s ease-in-out infinite; }
+
+/* Cheering: a hop, wings up and waving, happy eyes. */
+.char[data-mood='cheer'] .char-rig,
+.char[data-mood='happy'] .char-rig { animation: char-hop 0.9s cubic-bezier(0.3, 0.7, 0.4, 1) infinite; }
+.char[data-mood='cheer'] .char-shadow { animation: char-shadow-hop 0.9s cubic-bezier(0.3, 0.7, 0.4, 1) infinite; transform-origin: 50% 50%; }
+.char[data-mood='cheer'] .eagle-wing-left { animation: eagle-wing-cheer-l 0.45s ease-in-out infinite alternate; }
+.char[data-mood='cheer'] .eagle-wing-right { animation: eagle-wing-cheer-r 0.45s ease-in-out infinite alternate; }
+.char[data-mood='cheer'] .char-eyes,
+.char[data-mood='happy'] .char-eyes { opacity: 0; }
+.char[data-mood='cheer'] .char-happy-eyes,
+.char[data-mood='happy'] .char-happy-eyes { opacity: 1; }
+.char[data-mood='cheer'] .eagle-beak-lower { transform: rotate(16deg); }
+.char[data-mood='happy'] .char-mouth-closed { opacity: 0; }
+.char[data-mood='happy'] .char-mouth-open { opacity: 1; }
+
+/* Worried: brows tilt up in the middle, a sweat drop, a small shake. */
+.char[data-mood='worried'] .eagle-lids { opacity: 1; }
+.char[data-mood='worried'] .char-head { transform: rotate(-7deg); }
+.char[data-mood='worried'] .char-brow-left { transform: rotate(-22deg) translateY(-2px); }
+.char[data-mood='worried'] .char-brow-right { transform: rotate(22deg) translateY(-2px); }
+.char[data-mood='worried'] .char-sweat { opacity: 1; animation: char-sweat 1.4s ease-in infinite; }
+.char[data-mood='worried'] .char-rig { animation: char-shake 0.5s ease-in-out 2; }
+.char[data-mood='worried'] .eagle-wing-left { animation: none; transform: rotate(-18deg); }
+.char[data-mood='worried'] .eagle-wing-right { animation: none; transform: rotate(18deg); }
+
+/* Flying: fast wingbeats and a hover; feet tucked. */
+.char[data-mood='fly'] .char-rig { animation: char-hover 1.2s ease-in-out infinite; }
+.char[data-mood='fly'] .char-shadow { animation: char-shadow-hover 1.2s ease-in-out infinite; transform-origin: 50% 50%; }
+.char[data-mood='fly'] .eagle-wing-left { animation: eagle-flap-l 0.36s ease-in-out infinite alternate; }
+.char[data-mood='fly'] .eagle-wing-right { animation: eagle-flap-r 0.36s ease-in-out infinite alternate; }
+.char[data-mood='fly'] .eagle-feet { transform: scaleY(0.55); }
+
+@keyframes char-breathe { 50% { transform: scale(1.012, 0.988); } }
+@keyframes char-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes char-nod { 50% { transform: rotate(-2.5deg) translateY(1px); } }
+@keyframes char-hop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(0) scale(1.06, 0.92); }
+  45% { transform: translateY(-22px) scale(0.97, 1.04); }
+  75% { transform: translateY(0) scale(1.04, 0.95); }
+}
+@keyframes char-shadow-hop { 45% { transform: scale(0.7); opacity: 0.06; } }
+@keyframes char-hover { 50% { transform: translateY(-14px); } }
+@keyframes char-shadow-hover { 50% { transform: scale(0.8); opacity: 0.07; } }
+@keyframes char-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes char-sweat { 0% { transform: translateY(-4px); opacity: 0.6; } 30% { opacity: 1; } 100% { transform: translateY(8px); opacity: 0.2; } }
+@keyframes char-mouth-talk { 50% { transform: scaleY(0.35); } }
+@keyframes eagle-beak-talk { 0%, 100% { transform: rotate(8deg); } 50% { transform: rotate(22deg); } }
+@keyframes eagle-wing-rest-l { 50% { transform: rotate(4deg); } }
+@keyframes eagle-wing-rest-r { 50% { transform: rotate(-4deg); } }
+@keyframes eagle-wing-cheer-l { from { transform: rotate(115deg); } to { transform: rotate(145deg); } }
+@keyframes eagle-wing-cheer-r { from { transform: rotate(-115deg); } to { transform: rotate(-145deg); } }
+@keyframes eagle-flap-l { from { transform: rotate(60deg); } to { transform: rotate(-20deg); } }
+@keyframes eagle-flap-r { from { transform: rotate(-60deg); } to { transform: rotate(20deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .char *, .char .char-rig, .char .char-shadow { animation: none !important; }
+  .char[data-mood='cheer'] .eagle-wing-left { transform: rotate(130deg); }
+  .char[data-mood='cheer'] .eagle-wing-right { transform: rotate(-130deg); }
+}

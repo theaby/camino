@@ -9,7 +9,9 @@ import { mulberry32, shuffle } from './shuffle'
  */
 export function reviewKeyFor(exercise: Exercise): string | null {
   if (!exerciseById.has(exercise.id)) return null
-  if (exercise.type === 'bank' || exercise.type === 'conjugate') return exerciseKey(exercise.id)
+  if (exercise.type === 'bank' || exercise.type === 'conjugate' || exercise.type === 'dictation') {
+    return exerciseKey(exercise.id)
+  }
   if (exercise.type === 'type' && /\s/.test(exercise.answer.trim())) return exerciseKey(exercise.id)
   return null
 }

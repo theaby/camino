@@ -52,6 +52,7 @@ export function normalizeProgress(progress: Progress): Progress {
   return {
     ...progress,
     completedLessons: [...new Set(progress.completedLessons)].sort(),
+    stories: [...new Set(progress.stories)].sort(),
     cards,
     lessonStats,
   }
@@ -93,11 +94,13 @@ export function guestContribution(baseline: Progress | null, current: Progress):
     progress: normalizeProgress({
       xp: Math.max(0, current.xp - baseline.xp),
       streak: practicedLater ? current.streak : 0,
+      freezes: practicedLater ? current.freezes : 0,
       lastPractice: practicedLater ? current.lastPractice : null,
       dailyXp: sameDaily ? Math.max(0, current.dailyXp - baseline.dailyXp) : current.dailyXp,
       dailyXpDate:
         current.dailyXpDate && current.dailyXpDate >= (baseline.dailyXpDate ?? '') ? current.dailyXpDate : null,
       completedLessons: current.completedLessons.filter((id) => !known.has(id)),
+      stories: current.stories.filter((id) => !baseline.stories.includes(id)),
       lessonStats,
       cards,
       sound: current.sound,
@@ -145,15 +148,23 @@ function combinedDaily(remote: Progress, extra: Progress, isDelta: boolean): Pic
   }
 }
 
-function combinedStreak(remote: Progress, extra: Progress): Pick<Progress, 'streak' | 'lastPractice'> {
-  if (!extra.lastPractice) return { streak: remote.streak, lastPractice: remote.lastPractice }
+/**
+ * Streak, last practice, and freezes come from the same side, so a freeze spent on one
+ * device is not handed back by the other.
+ */
+function combinedStreak(remote: Progress, extra: Progress): Pick<Progress, 'streak' | 'lastPractice' | 'freezes'> {
+  if (!extra.lastPractice) return { streak: remote.streak, lastPractice: remote.lastPractice, freezes: remote.freezes }
   if (!remote.lastPractice || extra.lastPractice > remote.lastPractice) {
-    return { streak: extra.streak > 0 ? extra.streak : 1, lastPractice: extra.lastPractice }
+    return { streak: extra.streak > 0 ? extra.streak : 1, lastPractice: extra.lastPractice, freezes: extra.freezes }
   }
   if (extra.lastPractice < remote.lastPractice) {
-    return { streak: remote.streak, lastPractice: remote.lastPractice }
+    return { streak: remote.streak, lastPractice: remote.lastPractice, freezes: remote.freezes }
   }
-  return { streak: Math.max(remote.streak, extra.streak), lastPractice: remote.lastPractice }
+  return {
+    streak: Math.max(remote.streak, extra.streak),
+    lastPractice: remote.lastPractice,
+    freezes: Math.min(remote.freezes, extra.freezes),
+  }
 }
 
 /** Fold guest progress into the account document without dropping lessons or review cards. */
@@ -168,6 +179,7 @@ export function mergeAccount(remote: Progress, extra: Progress, isDelta: boolean
     ...combinedStreak(remote, extra),
     ...daily,
     completedLessons: [...new Set([...remote.completedLessons, ...extra.completedLessons])],
+    stories: [...new Set([...remote.stories, ...extra.stories])],
     lessonStats,
     cards,
     sound: extra.sound,

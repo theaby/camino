@@ -7,15 +7,22 @@ import { PathScreen } from './components/PathScreen'
 import { ProfileScreen } from './components/ProfileScreen'
 import { ReviewScreen } from './components/ReviewScreen'
 import { Session } from './components/Session'
-import { FlameIcon, LearnIcon, MarkIcon, PersonIcon, ReviewIcon } from './components/Icons'
+import { StoriesScreen } from './components/StoriesScreen'
+import { StoryPlayer } from './components/StoryPlayer'
+import { isStoryUnlocked, storyById } from './data/stories'
+import { FlameIcon, LearnIcon, MarkIcon, PersonIcon, ReviewIcon, StoryIcon } from './components/Icons'
 import { attemptSeed, orderForAttempt } from './lib/lessonOrder'
 import { buildReviewRun, dueReviewKeys } from './lib/review'
 import { getFirebase } from './lib/firebase'
 import { userInitials } from './lib/initials'
 import { useSyncedProgress } from './lib/useSyncedProgress'
+import { loadReminder, saveReminder, type ReminderSettings } from './lib/reminders'
+import { usePracticeReminder } from './lib/usePracticeReminder'
 import {
   applyLessonResult,
   applyReviewResult,
+  applyStoryResult,
+  currentStreak,
   dailyXpOn,
   DAILY_GOAL,
   grantLessons,
@@ -47,6 +54,8 @@ export function App() {
   const [attempt, setAttempt] = useState(0)
   const [reviewRun, setReviewRun] = useState<{ exercises: ReturnType<typeof buildReviewRun>; seed: number } | null>(null)
   const [companionMood, setCompanionMood] = useState<'idle' | 'celebrate'>('idle')
+  const [reminder, setReminder] = useState<ReminderSettings>(loadReminder)
+  usePracticeReminder(reminder, progress.lastPractice, setReminder)
 
   useEffect(() => {
     const sync = () => setRoute(readRoute())
@@ -58,13 +67,21 @@ export function App() {
     if (route.name !== 'review') setReviewRun(null)
   }, [route])
 
-  const tab: 'path' | 'review' | 'profile' =
-    route.name === 'review' ? 'review' : route.name === 'profile' || route.name === 'account' ? 'profile' : 'path'
+  const tab: NavName =
+    route.name === 'review'
+      ? 'review'
+      : route.name === 'stories' || route.name === 'story'
+        ? 'stories'
+        : route.name === 'profile' || route.name === 'account'
+          ? 'profile'
+          : 'path'
   const today = todayISO()
   const due = dueReviewKeys(progress, today).length
+  const streak = currentStreak(progress, today)
   const inLesson = route.name === 'lesson'
   const inReviewRun = route.name === 'review' && reviewRun !== null
-  const focused = inLesson || inReviewRun
+  const inStory = route.name === 'story'
+  const focused = inLesson || inReviewRun || inStory
 
   useEffect(() => {
     const label =
@@ -72,6 +89,8 @@ export function App() {
         ? 'Lesson'
         : route.name === 'review'
           ? 'Review'
+          : route.name === 'stories' || route.name === 'story'
+            ? 'Stories'
           : route.name === 'profile'
             ? 'You'
             : route.name === 'account'
@@ -92,6 +111,7 @@ export function App() {
             <HomeMark className="nav-brand" />
             <NavButton name="path" current={tab} icon={<LearnIcon />} label="Learn" />
             <NavButton name="review" current={tab} icon={<ReviewIcon />} label="Review" badge={due} />
+            <NavButton name="stories" current={tab} icon={<StoryIcon />} label="Stories" />
             <NavButton name="profile" current={tab} icon={<PersonIcon />} label="You" />
           </nav>
           <div className="content">
@@ -100,10 +120,10 @@ export function App() {
                 <HomeMark className="brand" />
                 <div className="topbar-tools">
                   <div className="pills">
-                    {progress.streak > 0 ? (
+                    {streak > 0 ? (
                       <span className="pill">
                         <FlameIcon className="flame" />
-                        {progress.streak} day streak
+                        {streak} day streak
                       </span>
                     ) : null}
                     <span className="pill">{dailyXpOn(progress, today)}/{DAILY_GOAL} XP</span>
@@ -137,6 +157,7 @@ export function App() {
                   }}
                 />
               ) : null}
+              {route.name === 'stories' ? <StoriesScreen progress={progress} /> : null}
               {route.name === 'placement' ? (
                 <PlacementQuiz setProgress={setProgress} />
               ) : null}
@@ -157,6 +178,11 @@ export function App() {
                   configured={configured}
                   email={user?.email ?? null}
                   syncState={syncState}
+                  reminder={reminder}
+                  onReminderChange={(next) => {
+                    saveReminder(next)
+                    setReminder(next)
+                  }}
                   onToggleSound={() => setProgress((current) => ({ ...current, sound: !current.sound }))}
                   onReset={() => setProgress((current) => resetProgress(current))}
                   onSignOut={() => {
@@ -189,6 +215,20 @@ export function App() {
               if (summary.outcome === 'complete' || next.state.streak > current.streak) {
                 queueMicrotask(() => setCompanionMood('celebrate'))
               }
+              return next.state
+            })
+          }}
+        />
+      ) : null}
+
+      {route.name === 'story' ? (
+        <StoryRoute
+          storyId={route.storyId}
+          progress={progress}
+          onComplete={(storyId) => {
+            setProgress((current) => {
+              const next = applyStoryResult(current, storyId, todayISO())
+              if (next.state.streak > current.streak) queueMicrotask(() => setCompanionMood('celebrate'))
               return next.state
             })
           }}
@@ -282,6 +322,43 @@ function LessonRoute({
       onResult={(summary) => onResult(lesson.id, summary)}
       onExit={() => navigate('/')}
       onRetry={onRetry}
+    />
+  )
+}
+
+function StoryRoute({
+  storyId,
+  progress,
+  onComplete,
+}: {
+  storyId: string
+  progress: Progress
+  onComplete: (storyId: string) => void
+}) {
+  const story = storyById(storyId)
+  const [seed] = useState(attemptSeed)
+  if (!story || !isStoryUnlocked(story, progress.completedLessons)) {
+    return (
+      <section className="panel narrow">
+        <h1>{story ? 'That story is still locked.' : 'That story isn’t here.'}</h1>
+        <button type="button" className="btn-primary" onClick={() => navigate('/stories')}>
+          Back to stories
+        </button>
+      </section>
+    )
+  }
+  return (
+    <StoryPlayer
+      key={story.id}
+      story={story}
+      sound={progress.sound}
+      seed={seed}
+      preview={() => {
+        const next = applyStoryResult(progress, story.id, todayISO())
+        return { xpGained: next.xpGained, streak: next.state.streak }
+      }}
+      onComplete={() => onComplete(story.id)}
+      onExit={() => navigate('/stories')}
     />
   )
 }
@@ -401,6 +478,8 @@ function UserAvatar({ user }: { user: User }) {
   )
 }
 
+type NavName = 'path' | 'review' | 'stories' | 'profile'
+
 function NavButton({
   name,
   current,
@@ -408,8 +487,8 @@ function NavButton({
   label,
   badge = 0,
 }: {
-  name: 'path' | 'review' | 'profile'
-  current: Route['name']
+  name: NavName
+  current: NavName
   icon: ReactNode
   label: string
   badge?: number

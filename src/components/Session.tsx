@@ -11,6 +11,8 @@ import { reviewKeyFor } from '../lib/review'
 import { stopSpeaking } from '../lib/speech'
 import { playCue } from '../lib/sound'
 import { ExerciseBody } from './ExerciseBody'
+import { Eagle } from './characters/Eagle'
+import { HintText } from './HintText'
 import { HeartIcon } from './Icons'
 
 export type Reward = { xpGained: number; streak: number }
@@ -271,6 +273,12 @@ export function Session({
       {phase === 'summary' && reward ? (
         <div className="session-body">
           <div className="session-body-inner summary">
+            <Eagle
+              className="summary-cami"
+              size={132}
+              mood={outcome === 'complete' ? 'cheer' : 'worried'}
+              label={outcome === 'complete' ? 'Cami is cheering' : 'Cami looks worried'}
+            />
             <p className="kicker">{outcome === 'complete' ? title : 'Round over'}</p>
             <h1>
               {outcome === 'complete' ? (timedOut ? 'Time is up' : 'Lesson complete') : 'Out of hearts'}
@@ -319,7 +327,11 @@ export function Session({
                 </>
               ) : prompt ? (
                 <h1 className="prompt" lang={prompt.lang}>
-                  {prompt.text}
+                  {prompt.lang === 'es' && phase === 'answer' && !timed ? (
+                    <HintText text={prompt.text} vocabIds={exercise.type === 'match' ? [] : exercise.vocabIds} />
+                  ) : (
+                    prompt.text
+                  )}
                 </h1>
               ) : null}
               <ExerciseBody
@@ -331,21 +343,29 @@ export function Session({
                 onDraft={onDraft}
                 onSkip={() => submit({ kind: 'speak-skip' })}
                 onRequestCheck={check}
+                hints={!timed}
               />
             </div>
           </div>
           <footer className="session-footer" data-result={phase === 'feedback' ? feedbackKind(result) : 'idle'}>
             <div className="session-footer-inner">
               {phase === 'feedback' && result ? (
-                <div className="feedback" aria-live="polite">
-                  <p className="feedback-title">
-                    {result.skipped ? 'Skipped' : result.correct ? praise(index) : 'Correct answer'}
-                  </p>
-                  <p className="feedback-line" lang="es">
-                    {result.line}
-                  </p>
-                  {result.note ? <p className="feedback-note">{result.note}</p> : null}
-                  {result.heart && heartsEnabled ? <p className="feedback-heart">−1 heart</p> : null}
+                <div className="feedback-row">
+                  <Eagle
+                    className="feedback-cami"
+                    size={60}
+                    mood={result.skipped ? 'idle' : result.correct ? 'cheer' : 'worried'}
+                  />
+                  <div className="feedback" aria-live="polite">
+                    <p className="feedback-title">
+                      {result.skipped ? 'Skipped' : result.correct ? praise(index) : 'Correct answer'}
+                    </p>
+                    <p className="feedback-line" lang="es">
+                      {result.line}
+                    </p>
+                    {result.note ? <p className="feedback-note">{result.note}</p> : null}
+                    {result.heart && heartsEnabled ? <p className="feedback-heart">−1 heart</p> : null}
+                  </div>
                 </div>
               ) : (
                 <p className="footer-hint">{footerHint(exercise)}</p>
@@ -398,6 +418,7 @@ function promptFor(exercise: Exercise): { text: string; lang?: string } | null {
         ? { text: exercise.question, lang: exercise.questionLang ?? 'en' }
         : { text: 'What does this mean?', lang: 'en' }
     case 'speak':
+    case 'dictation':
       return null
     case 'read':
       return { text: exercise.question, lang: exercise.questionLang ?? 'en' }
@@ -422,6 +443,8 @@ function footerHint(exercise: Exercise): string {
         : 'Type the English, then check.'
     case 'conjugate':
       return 'Type the form. A missing accent still counts, and we will flag it. ñ has to be ñ.'
+    case 'dictation':
+      return 'Type the Spanish you hear. A missing accent still counts, and we will flag it. ñ has to be ñ.'
     default:
       return 'Choose an answer, then check.'
   }
@@ -430,7 +453,7 @@ function footerHint(exercise: Exercise): string {
 function canCheck(draft: Draft | null): boolean {
   if (!draft || draft.kind === 'match' || draft.kind === 'speak-skip') return false
   if (draft.kind === 'bank') return draft.values.length > 0
-  if (draft.kind === 'type' || draft.kind === 'conjugate') return draft.value.trim().length > 0
+  if (draft.kind === 'type' || draft.kind === 'conjugate' || draft.kind === 'dictation') return draft.value.trim().length > 0
   if (draft.kind === 'read') return draft.value.length > 0
   if (draft.kind === 'speak') return draft.transcript.trim().length > 0
   return draft.value.length > 0

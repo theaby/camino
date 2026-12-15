@@ -76,6 +76,17 @@ export type SpeakExercise = {
   tip?: string
 }
 
+/** Hear a Spanish sentence and type it. */
+export type DictationExercise = {
+  id: string
+  type: 'dictation'
+  phrase: string
+  /** English meaning, shown after checking. */
+  translation: string
+  vocabIds: string[]
+  tip?: string
+}
+
 export type ReadExercise = {
   id: string
   type: 'read'
@@ -109,6 +120,7 @@ export type Exercise =
   | SpeakExercise
   | ReadExercise
   | ConjugateExercise
+  | DictationExercise
 
 export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 export type CefrLevel = (typeof CEFR_LEVELS)[number]

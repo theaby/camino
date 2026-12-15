@@ -8,6 +8,8 @@ export type Route =
   | { name: 'placement' }
   | { name: 'test-out'; level: string }
   | { name: 'lesson'; lessonId: string }
+  | { name: 'stories' }
+  | { name: 'story'; storyId: string }
 
 export function readRoute(): Route {
   const raw = window.location.hash.replace(/^#/, '')
@@ -16,6 +18,8 @@ export function readRoute(): Route {
     return { name: 'lesson', lessonId: decodeURIComponent(path.slice('/lesson/'.length)) }
   }
   if (path === '/review') return { name: 'review' }
+  if (path === '/stories') return { name: 'stories' }
+  if (path.startsWith('/story/')) return { name: 'story', storyId: decodeURIComponent(path.slice('/story/'.length)) }
   if (path === '/profile') return { name: 'profile' }
   if (path === '/account' || path === '/account/sign-in') return { name: 'account', mode: 'sign-in' }
   if (path === '/account/sign-up') return { name: 'account', mode: 'sign-up' }

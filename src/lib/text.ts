@@ -5,7 +5,7 @@ export function normalize(input: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
-    .replace(/[¿?¡!.,;:'"“”‘’«»]/g, '')
+    .replace(/[¿?¡!.,;:…'"“”‘’«»]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -15,7 +15,7 @@ export function foldMarks(input: string): string {
   return input
     .trim()
     .toLowerCase()
-    .replace(/[¿?¡!.,;:'"“”‘’«»]/g, '')
+    .replace(/[¿?¡!.,;:…'"“”‘’«»]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
 }

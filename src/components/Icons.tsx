@@ -1,6 +1,6 @@
 type IconProps = { className?: string }
 
-const MARK_SRC = `${import.meta.env.BASE_URL}brand/eagle-mark-64.png`
+const MARK_SRC = `${import.meta.env.BASE_URL}brand/cami-mark.svg`
 
 export function MarkIcon({ className }: IconProps) {
   return <img className={className} src={MARK_SRC} width={32} height={32} alt="" decoding="async" />
@@ -100,6 +100,20 @@ export function PersonIcon() {
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="8" r="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
       <path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" d="M6 19c1.2-2.4 3-3.5 6-3.5s4.8 1.1 6 3.5" />
+    </svg>
+  )
+}
+
+export function StoryIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+        d="M12 6.5C10 5 7.2 4.6 4.5 5v13c2.7-.4 5.5 0 7.5 1.5 2-1.5 4.8-1.9 7.5-1.5V5c-2.7-.4-5.5 0-7.5 1.5Zm0 0v13"
+      />
     </svg>
   )
 }

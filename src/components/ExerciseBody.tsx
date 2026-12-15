@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Exercise } from '../data/types'
 import type { Draft, Settlement } from '../lib/grade'
 import { hashSeed, shuffle } from '../lib/shuffle'
-import { canRecognizeSpeech, speakSpanish, startRecognition, stopSpeaking } from '../lib/speech'
+import { canRecognizeSpeech, canSpeak, speakSpanish, startRecognition, stopSpeaking } from '../lib/speech'
+import { HintText } from './HintText'
 import { MicIcon, SpeakerIcon } from './Icons'
 
 type Props = {
@@ -14,9 +15,11 @@ type Props = {
   onRequestCheck: () => void
   /** Changes with each attempt, so options and tiles are not in the same place every time. */
   seed: number
+  /** Tap-to-define on Spanish text. Off in timed mock papers. */
+  hints?: boolean
 }
 
-export function ExerciseBody({ exercise, disabled, revealed, onDraft, onSkip, onRequestCheck, seed }: Props) {
+export function ExerciseBody({ exercise, disabled, revealed, onDraft, onSkip, onRequestCheck, seed, hints = true }: Props) {
   return (
     <div className="exercise" data-disabled={disabled ? 'true' : 'false'} data-exercise-type={exercise.type} data-exercise-id={exercise.id}>
       {exercise.type === 'choice' || exercise.type === 'listen' ? (
@@ -33,10 +36,13 @@ export function ExerciseBody({ exercise, disabled, revealed, onDraft, onSkip, on
         <TypeExercise exercise={exercise} disabled={disabled} onDraft={onDraft} onRequestCheck={onRequestCheck} />
       ) : null}
       {exercise.type === 'read' ? (
-        <ReadExercise exercise={exercise} seed={seed} revealed={revealed} disabled={disabled} onDraft={onDraft} />
+        <ReadExercise exercise={exercise} seed={seed} revealed={revealed} disabled={disabled} hints={hints} onDraft={onDraft} />
       ) : null}
       {exercise.type === 'conjugate' ? (
         <ConjugateExercise exercise={exercise} disabled={disabled} onDraft={onDraft} onRequestCheck={onRequestCheck} />
+      ) : null}
+      {exercise.type === 'dictation' ? (
+        <DictationExercise exercise={exercise} disabled={disabled} onDraft={onDraft} onSkip={onSkip} onRequestCheck={onRequestCheck} />
       ) : null}
       {exercise.type === 'match' ? <MatchExercise exercise={exercise} seed={seed} onDraft={onDraft} /> : null}
       {exercise.type === 'speak' ? (
@@ -122,6 +128,89 @@ function OptionsExercise({
           )
         })}
       </div>
+    </>
+  )
+}
+
+/** Slow enough to separate the words, still natural. */
+const SLOW = { rate: 0.6 }
+
+function DictationExercise({
+  exercise,
+  disabled,
+  onDraft,
+  onSkip,
+  onRequestCheck,
+}: {
+  exercise: Extract<Exercise, { type: 'dictation' }>
+  disabled: boolean
+  onDraft: (draft: Draft | null) => void
+  onSkip: () => void
+  onRequestCheck: () => void
+}) {
+  const [value, setValue] = useState('')
+  const audio = canSpeak()
+
+  useEffect(() => {
+    if (!audio) return
+    const timer = window.setTimeout(() => speakSpanish(exercise.phrase), 280)
+    return () => {
+      window.clearTimeout(timer)
+      stopSpeaking()
+    }
+  }, [exercise, audio])
+
+  if (!audio) {
+    return (
+      <div className="listen-block">
+        <p className="listen-caption">This device can’t play Spanish audio, so dictation is off here.</p>
+        <button type="button" className="btn-quiet" disabled={disabled} onClick={onSkip}>
+          Skip this one
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <div className="listen-block dictation-block">
+        <div className="dictation-buttons">
+          <button type="button" className="speaker" onClick={() => speakSpanish(exercise.phrase)}>
+            <SpeakerIcon />
+            <span>Play</span>
+          </button>
+          <button type="button" className="speaker speaker-slow" onClick={() => speakSpanish(exercise.phrase, SLOW)}>
+            <SpeakerIcon />
+            <span>Slow</span>
+          </button>
+        </div>
+        <p className="listen-caption">Write down exactly what you hear, in Spanish.</p>
+      </div>
+      <textarea
+        className="type-input dictation-input"
+        lang="es"
+        rows={2}
+        value={value}
+        disabled={disabled}
+        autoCapitalize="sentences"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="done"
+        placeholder="Type in Spanish"
+        aria-label="What you heard, in Spanish"
+        onChange={(event) => {
+          setValue(event.target.value)
+          onDraft(event.target.value.trim() ? { kind: 'dictation', value: event.target.value } : null)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            onRequestCheck()
+          }
+        }}
+        onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'center' })}
+      />
     </>
   )
 }
@@ -317,12 +406,14 @@ function ReadExercise({
   seed,
   revealed,
   disabled,
+  hints,
   onDraft,
 }: {
   exercise: Extract<Exercise, { type: 'read' }>
   seed: number
   revealed: Settlement | null
   disabled: boolean
+  hints: boolean
   onDraft: (draft: Draft | null) => void
 }) {
   const options = useMemo(() => shuffle(exercise.options, hashSeed(`${exercise.id}:${seed}`)), [exercise.id, exercise.options, seed])
@@ -331,7 +422,7 @@ function ReadExercise({
   return (
     <>
       <article className="passage" lang="es">
-        {exercise.passage}
+        {hints ? <HintText text={exercise.passage} vocabIds={exercise.vocabIds} /> : exercise.passage}
       </article>
       <div className="options" role="group" aria-label="Answers">
         {options.map((option) => {
