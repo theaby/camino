@@ -27,7 +27,7 @@ export function ReviewScreen({ progress, today, onStart }: Props) {
           <h2>
             {due.length} {due.length === 1 ? 'item' : 'items'} ready
           </h2>
-          <p>A few minutes. Listen, build, type, or say them.</p>
+          <p>A few minutes. Listen, build, type, or say each one.</p>
           <button type="button" className="btn-primary" onClick={() => onStart(due.slice(0, ROUND_SIZE))}>
             Start review
           </button>
