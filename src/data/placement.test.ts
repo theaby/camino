@@ -3,7 +3,7 @@ import { isLessonUnlocked, lessonIdsBefore, requiredLessons, requiredLessonsInLe
 import { grantLessons } from '../lib/progress'
 import { emptyProgress } from '../lib/progress'
 import { placementItems, quizCleared, startingLevel, testOutItems, itemsForLevel } from './placement'
-import { validateCourse } from './validateCourse'
+import { implausibleOptions, validateCourse } from './validateCourse'
 
 function answersFor(pattern: (level: string) => boolean): Record<string, string> {
   const answers: Record<string, string> = {}
@@ -126,5 +126,20 @@ describe('placement', () => {
 describe('course validation', () => {
   it('accepts the full path', () => {
     expect(validateCourse()).toEqual([])
+  })
+
+  it('flags wrong options that give the answer away', () => {
+    const flagged = implausibleOptions({
+      id: 'x',
+      type: 'listen',
+      phrase: 'Dicho planteamiento exige claridad',
+      answer: 'The aforementioned approach requires clarity',
+      options: ['The aforementioned approach requires clarity', 'Clarity is banned', 'Tone is rent', 'The approach lacks clarity'],
+      vocabIds: ['dicho'],
+    })
+    expect(flagged).toEqual(['Clarity is banned', 'Tone is rent'])
+    expect(
+      implausibleOptions({ id: 'y', type: 'choice', direction: 'en-es', prompt: 'he/she says that', answer: 'dice que', options: ['dice que', 'dijo que ayer solo', 'dudo que'], vocabIds: ['d'] }),
+    ).toEqual(['dijo que ayer solo'])
   })
 })

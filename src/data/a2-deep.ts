@@ -436,7 +436,7 @@ export const a2DeepUnits: Unit[] = [
           { es: 'pasatiempo', en: 'hobby', vocabId: 'hobby' },
         ]),
         say('a2-weekend-7', 'Ayer jugué al fútbol', 'Yesterday I played soccer', ['juego', 'futbol']),
-        choice('a2-weekend-8', 'en-es', 'I used to go to the pool', 'Iba a la piscina', ['Iba a la piscina', 'Fui a la piscina ayer una vez', 'Voy a la piscina mañana solo', 'He ido nunca'], ['iba', 'piscina']),
+        choice('a2-weekend-8', 'en-es', 'I used to go to the pool', 'Iba a la piscina', ['Iba a la piscina', 'Fui a la piscina ayer una vez', 'Voy a la piscina', 'He ido nunca'], ['iba', 'piscina']),
         {
           ...read(
             'a2-weekend-9',
@@ -520,7 +520,7 @@ export const a2DeepUnits: Unit[] = [
         typeIn('a2-school-day-10', 'en-es', 'math', 'matemáticas', ['matematicas']),
       ]),
       lesson('a2-school-past', 'School in the past', 'What happened in class yesterday.', [
-        choice('a2-school-past-1', 'en-es', 'Yesterday I had an exam', 'Ayer tuve un examen', ['Ayer tuve un examen', 'Ayer tengo un examen', 'Siempre tenía recreo solo', 'Mañana tuve'], ['tuve', 'examen']),
+        choice('a2-school-past-1', 'en-es', 'Yesterday I had an exam', 'Ayer tuve un examen', ['Ayer tuve un examen', 'Ayer tengo un examen', 'Ayer tenía un examen', 'Mañana tuve'], ['tuve', 'examen']),
         listen('a2-school-past-2', 'La profesora nos explicó la historia', 'The teacher explained history to us', ['The teacher explained history to us', 'We explained to the teacher', 'There was no class', 'Recess was canceled'], ['profesora', 'historia']),
         bank('a2-school-past-3', 'I finished the homework', ['Terminé', 'la', 'tarea'], ['Termino', 'examen'], ['termine', 'tarea']),
         choice('a2-school-past-4', 'es-en', 'Llegué temprano a la escuela', 'I arrived early at school', ['I arrived early at school', 'I leave school late', 'I never study', 'School is closed'], ['llegue', 'escuela']),
@@ -592,7 +592,7 @@ export const a2DeepUnits: Unit[] = [
         choice('a2-work-past-1', 'en-es', 'Yesterday I arrived early', 'Ayer llegué temprano', ['Ayer llegué temprano', 'Ayer llego temprano', 'Siempre llegaré', 'Nunca llegué mañana'], ['llegue']),
         listen('a2-work-past-2', 'La jefa terminó el proyecto', 'The boss finished the project', ['The boss finished the project', 'The student failed the exam', 'There was no meeting', 'They went to the park'], ['jefa', 'termine', 'proyecto']),
         bank('a2-work-past-3', 'I finished the meeting', ['Terminé', 'la', 'reunión'], ['Termino', 'escuela'], ['termine', 'reunion']),
-        choice('a2-work-past-4', 'es-en', 'Mi colega estuvo en la oficina', 'My colleague was in the office', ['My colleague was in the office', 'My colleague is never here', 'I study with my colleague', 'The office is closed forever'], ['colega', 'estuvo', 'oficina']),
+        choice('a2-work-past-4', 'es-en', 'Mi colega estuvo en la oficina', 'My colleague was in the office', ['My colleague was in the office', 'My colleague is never here', 'I study with my colleague', 'My colleague is in the office'], ['colega', 'estuvo', 'oficina']),
         typeIn('a2-work-past-5', 'en-es', 'he/she was (one time)', 'estuvo', ['estuvo']),
         match('a2-work-past-6', [
           { es: 'llegué', en: 'I arrived', vocabId: 'llegue' },
@@ -710,7 +710,7 @@ export const a2DeepUnits: Unit[] = [
     accent: '#2F4F6F',
     lessons: [
       lesson('a2-impf-more', 'More imperfect', 'Comía, hacía, iba — habits and scenes.', [
-        choice('a2-impf-more-1', 'en-es', 'I used to eat', 'Comía', ['Comía', 'Comí ayer solo', 'Como mañana', 'He comido nunca'], ['comia']),
+        choice('a2-impf-more-1', 'en-es', 'I used to eat', 'Comía', ['Comía', 'Comí', 'Como mañana', 'He comido nunca'], ['comia']),
         listen('a2-impf-more-2', 'De niño hacía deporte todos los días', 'As a child I did sports every day', ['As a child I did sports every day', 'Yesterday I did one sport', 'I never play', 'Tomorrow I train'], ['hacia', 'deporte']),
         conjugate('a2-impf-more-3', 'Antes yo ___ al parque. (ir)', 'iba', ['iba'], []),
         bank('a2-impf-more-4', 'I always studied', ['Siempre', 'estudiaba'], ['Ayer', 'estudié'], ['siempre', 'estudio-v']),
@@ -723,7 +723,7 @@ export const a2DeepUnits: Unit[] = [
         ]),
         say('a2-impf-more-7', 'Mientras estudiaba, escuchaba música', 'While I studied, I listened to music', ['mientras', 'estudio-v', 'musica']),
         choice('a2-impf-more-8', 'es-en', 'mientras', 'while', ['while', 'suddenly', 'then', 'always'], ['mientras']),
-        choice('a2-impf-more-9', 'en-es', 'They used to go to school', 'Iban a la escuela', ['Iban a la escuela', 'Fueron una vez', 'Van mañana solo', 'Han ido nunca'], ['iban', 'escuela']),
+        choice('a2-impf-more-9', 'en-es', 'They used to go to school', 'Iban a la escuela', ['Iban a la escuela', 'Fueron una vez', 'Van a la escuela', 'Han ido nunca'], ['iban', 'escuela']),
         typeIn('a2-impf-more-10', 'en-es', 'while', 'mientras', ['mientras']),
       ]),
       lesson('a2-pret-more', 'More preterite beats', 'One-time events: llegó, estuvo, terminé.', [
@@ -740,7 +740,7 @@ export const a2DeepUnits: Unit[] = [
         ]),
         say('a2-pret-more-7', 'Entonces terminé y salí', 'Then I finished and left', ['entonces', 'termine', 'sal-imp']),
         choice('a2-pret-more-8', 'es-en', 'Ayer estuvo enfermo', 'Yesterday he was sick', ['Yesterday he was sick', 'He used to be sick every day', 'He is never sick', 'He will be sick'], ['estuvo', 'enfermo']),
-        choice('a2-pret-more-9', 'en-es', 'I arrived and then I worked', 'Llegué y entonces trabajé', ['Llegué y entonces trabajé', 'Llegaba y siempre trabajaba solo', 'Llego mañana', 'Nunca llegué'], ['llegue', 'entonces', 'trabajo-v']),
+        choice('a2-pret-more-9', 'en-es', 'I arrived and then I worked', 'Llegué y entonces trabajé', ['Llegué y entonces trabajé', 'Llegaba y entonces trabajaba', 'Llego mañana', 'Nunca llegué'], ['llegue', 'entonces', 'trabajo-v']),
         typeIn('a2-pret-more-10', 'en-es', 'he/she arrived', 'llegó', ['llego']),
       ]),
       lesson('a2-perfect-more', 'Perfecto again', 'He visto, hemos comido — result still matters.', [
@@ -756,7 +756,7 @@ export const a2DeepUnits: Unit[] = [
           { es: 'han llegado', en: 'they have arrived', vocabId: 'han-llegado' },
         ]),
         say('a2-perfect-more-7', 'Hoy he visto un partido', 'Today I have seen a match', ['he-visto', 'partido']),
-        choice('a2-perfect-more-8', 'es-en', '¿Has comido?', 'Have you eaten?', ['Have you eaten?', 'Did you always eat?', 'Will you eat?', 'Are you eating forever?'], ['has-comido']),
+        choice('a2-perfect-more-8', 'es-en', '¿Has comido?', 'Have you eaten?', ['Have you eaten?', 'Did you always eat?', 'Will you eat?', 'Are you eating?'], ['has-comido']),
         choice('a2-perfect-more-9', 'en-es', 'They have arrived at school', 'Han llegado a la escuela', ['Han llegado a la escuela', 'Llegaban siempre', 'Llegarán ayer', 'Llegan nunca'], ['han-llegado', 'escuela']),
         typeIn('a2-perfect-more-10', 'en-es', 'I have seen', 'he visto', ['he-visto']),
       ]),
@@ -835,7 +835,7 @@ export const a2DeepUnits: Unit[] = [
           { es: 'mientras', en: 'while', vocabId: 'mientras' },
         ]),
         say('a2-message-story-7', 'Te digo lo que pasó', 'I tell you what happened', ['te-digo']),
-        choice('a2-message-story-8', 'en-es', 'Suddenly I saw my colleague', 'De repente vi a mi colega', ['De repente vi a mi colega', 'Siempre veía solo', 'Mañana vi', 'Nunca he visto ayer'], ['de-repente', 'colega']),
+        choice('a2-message-story-8', 'en-es', 'Suddenly I saw my colleague', 'De repente vi a mi colega', ['De repente vi a mi colega', 'De repente veía a mi colega', 'Mañana vi', 'Nunca he visto ayer'], ['de-repente', 'colega']),
         {
           ...listen(
             'a2-message-story-9',
@@ -899,7 +899,7 @@ export const a2DeepUnits: Unit[] = [
           { es: 'partido', en: 'match', vocabId: 'partido' },
         ]),
         say('a2-mini-story-7', 'Escribí un cuento corto', 'I wrote a short story', ['cuento']),
-        choice('a2-mini-story-8', 'en-es', 'They finished and left', 'Terminaron y salieron', ['Terminaron y salieron', 'Siempre terminaban solo', 'Mañana terminaron', 'Nunca salen ayer'], ['termine', 'sal-imp']),
+        choice('a2-mini-story-8', 'en-es', 'They finished and left', 'Terminaron y salieron', ['Terminaron y salieron', 'Terminaban y salían', 'Mañana terminaron', 'Nunca salen ayer'], ['termine', 'sal-imp']),
         {
           ...listen(
             'a2-mini-story-9',
