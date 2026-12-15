@@ -1,7 +1,6 @@
 import './characters.css'
 
 export type EagleMood = 'idle' | 'talk' | 'cheer' | 'worried' | 'fly'
-export type EagleDesign = 'friendly' | 'fledgling'
 
 type Props = {
   mood?: EagleMood
@@ -9,7 +8,6 @@ type Props = {
   className?: string
   /** Read out to screen readers. Leave empty when the eagle is decoration. */
   label?: string
-  design?: EagleDesign
 }
 
 const FEATHER = '#c98a3a'
@@ -54,42 +52,11 @@ function FriendlyFace() {
   )
 }
 
-/** A young eagle: fluffy crown, no brows, big eyes, a short beak. */
-function FledglingFace() {
-  return (
-    <>
-      <circle cx="100" cy="80" r="45" fill={HEAD} />
-      <path d="M84 40 C84 28 96 28 98 38 C100 26 114 28 112 40 C120 34 126 42 118 48 L82 48 C74 42 78 34 84 40 Z" fill={HEAD} />
-      <circle cx="68" cy="96" r="8.5" fill="#f6a8a0" opacity="0.6" />
-      <circle cx="132" cy="96" r="8.5" fill="#f6a8a0" opacity="0.6" />
-      <g className="char-eyes">
-        <g className="char-eye">
-          <circle cx="81" cy="80" r="12" fill={INK} />
-          <circle cx="85" cy="75" r="4.4" fill="#fff" />
-          <circle cx="77.5" cy="85" r="2" fill="#fff" />
-        </g>
-        <g className="char-eye">
-          <circle cx="119" cy="80" r="12" fill={INK} />
-          <circle cx="123" cy="75" r="4.4" fill="#fff" />
-          <circle cx="115.5" cy="85" r="2" fill="#fff" />
-        </g>
-      </g>
-      <path className="char-happy-eyes" d="M71 82 q10 -12 20 0 M109 82 q10 -12 20 0" stroke={INK} strokeWidth="4.5" fill="none" strokeLinecap="round" />
-      <g className="char-brows" stroke="#b9865a" strokeWidth="3.5" strokeLinecap="round" fill="none" opacity="0">
-        <path className="char-brow char-brow-left" d="M73 60 Q81 55 89 59" />
-        <path className="char-brow char-brow-right" d="M111 59 Q119 55 127 60" />
-      </g>
-      <path className="eagle-beak-lower" d="M93 101 Q100 105 106 102 Q103 109 98 109 Q94 106 93 101 Z" fill={BEAK_DARK} />
-      <path d="M89 94 Q100 86 111 93 Q113 100 107 105 Q104 101 100 100 Q92 100 89 94 Z" fill={BEAK} />
-    </>
-  )
-}
-
 /**
  * Cami, Camino's eagle. Vector art, so every part moves on its own: the moods are CSS
  * animations on named parts (wings, beak, eyes, brows), switched with data-mood.
  */
-export function Eagle({ mood = 'idle', size = 160, className = '', label, design = 'friendly' }: Props) {
+export function Eagle({ mood = 'idle', size = 160, className = '', label }: Props) {
   return (
     <svg
       className={`char eagle ${className}`}
@@ -133,7 +100,7 @@ export function Eagle({ mood = 'idle', size = 160, className = '', label, design
             strokeLinejoin="round"
           />
           <g className="char-head">
-            {design === 'fledgling' ? <FledglingFace /> : <FriendlyFace />}
+            <FriendlyFace />
             <path className="char-sweat" d="M142 46 q9 14 0 20 q-9 -6 0 -20 z" fill="#4fb3e8" />
           </g>
           <g className="eagle-scarf">
