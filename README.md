@@ -2,7 +2,7 @@
 
 A small, installable web app for speaking and reading Spanish a little every day. Lessons run in the browser. Without a Firebase project, progress stays in `localStorage` on that device. With Firebase configured, people can sign in and keep the same XP, streak, finished lessons, and review cards on every device. Guest practice still works, and the first sign-in on a device folds that guest progress into the account.
 
-The course is a path of short lessons (about ten exercises): multiple choice, word banks, typing, matching, listening (Spanish text-to-speech), and speaking (speech recognition, with a skip when the browser cannot do it).
+The course is a path of short lessons (about ten exercises): multiple choice, word banks, typing, matching, listening (Spanish text-to-speech), dictation (hear a sentence and type it), and speaking (speech recognition, with a skip when the browser cannot do it). Short illustrated stories with the Camino cast give reading and listening practice between lessons.
 
 Live site: <https://theaby.github.io/camino/>. The previous address, <https://theaby.github.io/learn-spanish/>, no longer works. The source is <https://github.com/theaby/camino>.
 
@@ -35,7 +35,27 @@ From the path, **Find your level** is a short placement check: five items per le
 - **Misses come back in the lesson.** A missed exercise returns once at the end of the lesson, as on other language apps. The repeat does not change the score or XP. Timed mock papers do not repeat.
 - **Every attempt is shuffled.** Lesson order changes each time, but the first exercise that uses a word still comes before the others that use it. Answer options, word tiles, and match pairs are reshuffled too. Timed papers keep their written order.
 - **Replays pay less.** A lesson you have finished pays 3 XP per correct answer instead of 10, and no completion bonus.
+- **Tap a word for its meaning.** Spanish prompts, reading passages, and story lines underline the words and phrases the course knows. Tapping one shows its English meaning, so a new word never blocks the exercise.
+- **Dictation in most lessons.** Most lessons end with one dictation item built from a sentence the lesson already teaches, with Play and Slow buttons. Case and punctuation are ignored, a missing accent counts and is flagged, and a missed dictation comes back in Review. Timed papers and lessons that already have twelve items have none. The generator is [`src/data/dictation.ts`](src/data/dictation.ts).
+- **Streak freezes.** One freeze is earned every seven streak days, and up to two are held. A freeze covers a missed day automatically, so the streak keeps going.
 - **Audio is Latin American Spanish.** Listening and speaking prefer an es-MX, es-US, or es-419 voice and recognize speech as es-MX. Spain forms are named in the lessons, not practiced.
+
+## Stories and the cast
+
+The **Stories** tab holds short read-and-listen scenes in [`src/data/stories.ts`](src/data/stories.ts). Each opens once a named lesson is finished. Lines are spoken in the speaker's own voice (a pitch and rate per character), every word can be tapped, and questions between lines must be answered before the story goes on. A first read gives 20 XP and counts toward the streak; a replay gives 5.
+
+The cast is drawn as SVG and animated with CSS, so it stays sharp and light: Cami the eagle ([`Eagle.tsx`](src/components/characters/Eagle.tsx)), and Lucía, Mateo, Doña Rosa, and Diego ([`Person.tsx`](src/components/characters/Person.tsx), [`cast.ts`](src/components/characters/cast.ts)). Moods (idle, talk, cheer or happy, worried) are set with `data-mood`, and each of Cami's moods reads in a still frame. Animation stops when the device asks for reduced motion. Cami reacts to every checked answer and to the end of a round.
+
+To add a story, append it to `stories` with a stable id, a level, the lesson that opens it, and its steps (`line` for a spoken line, `ask` for a question). `npm test` checks that every answer is among its options, every speaker is in the cast, and every unlocking lesson exists.
+
+## Daily reminders
+
+The **You** screen has a daily reminder at a chosen time, in two forms:
+
+- **Add to calendar** downloads a repeating daily event with an alert (an `.ics` file). It works on any phone or computer and arrives even when Camino is closed.
+- **Notification** fires only while Camino is open or in the background on that device, once a day, and only before any practice that day. Tapping it opens Camino ([`public/notify-sw.js`](public/notify-sw.js)).
+
+A website can't wake a closed app on its own. Push reminders that arrive while Camino is closed need a small server, planned as a Cloudflare Worker alongside the conversation partner.
 
 Progress saved by older versions is upgraded when it loads. Each old review card keeps its due date and miss count. XP, streak, and finished lessons do not change.
 
@@ -46,7 +66,7 @@ Course content lives in [`src/data/course.ts`](src/data/course.ts).
 1. Add vocabulary the exercises should schedule for review to the `vocab` array (`id`, Spanish `es`, English `en`).
 2. Append a unit to `course`. Give it a stable `id`, a title, a one-line description, and an accent color.
 3. Add lessons of about ten exercises. Keep lesson ids stable: they are the keys stored when someone finishes a lesson.
-4. Mix the exercise helpers: `choice`, `bank`, `typeIn`, `match`, `listen`, and `say`.
+4. Mix the exercise helpers: `choice`, `bank`, `typeIn`, `match`, `listen`, and `say`. A dictation item is added for you from the first `say` or `listen` sentence of two to eight words.
 
 A choice exercise looks like this:
 

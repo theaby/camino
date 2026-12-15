@@ -14,6 +14,8 @@ Reading and listening use a DELE-style question where a short text can carry it:
 
 Typed Spanish that leaves an accent out still counts. The lesson flags it and shows the usual spelling. *ñ* is a different letter from *n*, so *ano* does not count for *año*.
 
+Most lessons end with a dictation item: a sentence the lesson already teaches, heard and typed. It adds no new language. Stories (A1–A2 for now) reuse taught language in a scene with the cast and check understanding with one-fact questions.
+
 The original twelve lessons stay first, with the same ids.
 
 ## A1
