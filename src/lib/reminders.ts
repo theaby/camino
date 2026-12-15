@@ -1,6 +1,7 @@
 /**
- * Daily practice reminders without a server. A calendar event is the dependable one;
- * a browser notification only fires while Camino is open in the background.
+ * Daily practice reminder settings. A signed-in device can get push reminders from the
+ * server (see push.ts). Otherwise there is a calendar event, and a browser notification
+ * that only fires while Camino is open in the background.
  * Settings are per device, because notification permission is per device.
  */
 export const REMINDER_KEY = 'camino.reminder.v1'
@@ -12,9 +13,11 @@ export type ReminderSettings = {
   notify: boolean
   /** Day a notification was last shown, so there is at most one a day. */
   lastNotified: string | null
+  /** Push reminders from the server are on for this device (signed-in only). */
+  push: boolean
 }
 
-export const DEFAULT_REMINDER: ReminderSettings = { time: '19:00', notify: false, lastNotified: null }
+export const DEFAULT_REMINDER: ReminderSettings = { time: '19:00', notify: false, lastNotified: null, push: false }
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/
 
@@ -29,6 +32,7 @@ export function sanitizeReminder(raw: unknown): ReminderSettings {
     time: typeof value.time === 'string' && isTime(value.time) ? value.time : DEFAULT_REMINDER.time,
     notify: value.notify === true,
     lastNotified: typeof value.lastNotified === 'string' ? value.lastNotified : null,
+    push: value.push === true,
   }
 }
 
@@ -57,9 +61,12 @@ export function msUntil(time: string, now: Date): number {
   return target.getTime() - now.getTime()
 }
 
-/** Notify only when it's useful: not yet practiced today, not already told, app not in front. */
+/**
+ * Notify only when it's useful: not yet practiced today, not already told, app not in front,
+ * and the server isn't already sending this device a push reminder.
+ */
 export function shouldNotify(settings: ReminderSettings, lastPractice: string | null, today: string, visible: boolean): boolean {
-  return settings.notify && lastPractice !== today && settings.lastNotified !== today && !visible
+  return settings.notify && !settings.push && lastPractice !== today && settings.lastNotified !== today && !visible
 }
 
 export function notificationsSupported(): boolean {

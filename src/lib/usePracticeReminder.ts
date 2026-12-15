@@ -16,7 +16,7 @@ export function usePracticeReminder(
   latest.current = { settings, lastPractice }
 
   useEffect(() => {
-    if (!settings.notify || !notificationsSupported()) return
+    if (!settings.notify || settings.push || !notificationsSupported()) return
     let timer = 0
     const arm = () => {
       timer = window.setTimeout(() => {
@@ -34,5 +34,5 @@ export function usePracticeReminder(
     }
     arm()
     return () => window.clearTimeout(timer)
-  }, [settings.notify, settings.time, setSettings])
+  }, [settings.notify, settings.push, settings.time, setSettings])
 }

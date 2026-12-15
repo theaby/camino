@@ -5,10 +5,30 @@ service cloud.firestore {
     // Each person can read and write only their own progress document.
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // One document per device that gets push reminders. The reminder server
+      // (Admin SDK) reads these and sets nextAt and lastSent.
+      match /push/{deviceId} {
+        allow read, delete: if request.auth != null && request.auth.uid == userId;
+        allow create, update: if request.auth != null && request.auth.uid == userId && validPush(request.resource.data);
+      }
     }
 
     match /{document=**} {
       allow read, write: if false;
     }
+  }
+
+  function validPush(data) {
+    return data.keys().hasOnly(['endpoint', 'p256dh', 'auth', 'time', 'timeZone', 'nextAt', 'lastSent', 'updatedAt'])
+      && data.keys().hasAll(['endpoint', 'p256dh', 'auth', 'time', 'timeZone', 'nextAt'])
+      && data.endpoint is string && data.endpoint.size() < 1024 && data.endpoint.matches('https://.+')
+      && data.p256dh is string && data.p256dh.size() < 256
+      && data.auth is string && data.auth.size() < 64
+      && data.time is string && data.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+      && data.timeZone is string && data.timeZone.size() > 0 && data.timeZone.size() <= 64
+      && data.nextAt is timestamp
+      && (!('lastSent' in data) || data.lastSent == null || data.lastSent is string)
+      && (!('updatedAt' in data) || data.updatedAt is timestamp);
   }
 }

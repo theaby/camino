@@ -50,12 +50,13 @@ To add a story, append it to `stories` with a stable id, a level, the lesson tha
 
 ## Daily reminders
 
-The **You** screen has a daily reminder at a chosen time, in two forms:
+The **You** screen has a daily reminder at a chosen time, in up to three forms:
 
-- **Add to calendar** downloads a repeating daily event with an alert (an `.ics` file). It works on any phone or computer and arrives even when Camino is closed.
-- **Notification** fires only while Camino is open or in the background on that device, once a day, and only before any practice that day. Tapping it opens Camino ([`public/notify-sw.js`](public/notify-sw.js)).
+- **Push reminder** (signed in) arrives at that time even when Camino is closed, and only on days without practice. The reminder server in [`functions/`](functions/) checks the account's synced progress, so guests don't get this one. On iPhone and iPad, Camino must be added to the Home Screen and opened from there (iOS 16.4 or later).
+- **Add to calendar** downloads a repeating daily event with an alert (an `.ics` file). It works on any phone or computer and arrives even when Camino is closed, including on days you already practiced.
+- **Notification** fires only while Camino is open or in the background on that device, once a day, and only before any practice that day. It is hidden while push reminders are on, so nobody gets two.
 
-A website can't wake a closed app on its own. Push reminders that arrive while Camino is closed need a small server, planned as a Cloudflare Worker alongside the conversation partner.
+Tapping any notification opens Camino ([`public/notify-sw.js`](public/notify-sw.js)).
 
 Progress saved by older versions is upgraded when it loads. Each old review card keeps its due date and miss count. XP, streak, and finished lessons do not change.
 
@@ -87,7 +88,7 @@ A typed answer that leaves out an accent still counts, and the lesson says so. `
 
 ## Accounts with Firebase
 
-Camino uses the Firebase Spark (free) plan: Authentication (email/password and Google) and one Cloud Firestore document per person at `users/{uid}`. That document is the same progress record as guest mode: XP, streak, finished lesson ids, and review cards. Placement and test-out only add lesson ids, and those ids are written to the same document. The first sign-in folds the guest record in, including those ids, without adding XP for a lesson that was granted rather than played. Later sign-ins add only what changed on the device. Hearts are only for the lesson you’re in, so they are not stored.
+Camino uses Firebase Authentication (email/password and Google) and one Cloud Firestore document per person at `users/{uid}`. That document is the same progress record as guest mode: XP, streak, finished lesson ids, and review cards. Placement and test-out only add lesson ids, and those ids are written to the same document. The first sign-in folds the guest record in, including those ids, without adding XP for a lesson that was granted rather than played. Later sign-ins add only what changed on the device. Hearts are only for the lesson you’re in, so they are not stored. Each device with push reminders on also has a small document at `users/{uid}/push/{deviceId}` (its push subscription, reminder time and time zone).
 
 The public web config for project `camino-ce661` lives in [`src/lib/firebase-config.ts`](src/lib/firebase-config.ts). Production builds use it. A complete `VITE_FIREBASE_*` set, from the environment or from GitHub Actions variables, replaces it. `npm run dev` without those variables stays guest-only. `npm run dev:emulator` still talks to the local emulators.
 
@@ -133,6 +134,33 @@ npx firebase deploy --only firestore:rules
 To point a build at a different Firebase project, set all four of `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID`. Optional: `VITE_FIREBASE_STORAGE_BUCKET` and `VITE_FIREBASE_MESSAGING_SENDER_ID`. Copy [`.env.example`](.env.example) to `.env.local` for a local override, and do not set `VITE_FIREBASE_USE_EMULATOR` in that file. The same names can be GitHub Actions variables; the Pages workflow passes them through, and a blank variable leaves the committed config in place.
 
 Sign-up on <https://theaby.github.io/camino/> uses `camino-ce661`. A guest who already practiced on that browser keeps those lessons when they create an account.
+
+### Push reminders
+
+The reminder server is one scheduled Cloud Function, `sendReminders` in [`functions/src/index.ts`](functions/src/index.ts). Every five minutes it finds devices whose reminder time has passed, reads `lastPractice` from `users/{uid}`, and sends a Web Push message if that day (in the device's time zone) has no practice and no reminder yet. Then it schedules the next one for the same local time tomorrow, which handles daylight saving changes. Subscriptions the browser has dropped are deleted. The scheduling rules are in [`functions/src/schedule.ts`](functions/src/schedule.ts) and run with `npm test`.
+
+Cloud Functions need the Blaze (pay-as-you-go) plan. At Camino's size the use stays inside the no-cost quotas: about 8,900 runs a month against 2 million free invocations, one of the three free Cloud Scheduler jobs, and a few Firestore reads per reminder. Set a budget alert in the Google Cloud console (Billing → Budgets & alerts), for example $1 a month. If the project is on a Google Cloud free trial, upgrade the billing account to a paid account before the trial ends, or the function stops.
+
+One-time setup:
+
+1. Make a VAPID key pair: `npx web-push generate-vapid-keys`.
+2. Store the private key as a secret on the server. The public key is derived from it, so it is the only secret:
+
+   ```bash
+   npx firebase functions:secrets:set VAPID_PRIVATE_KEY
+   ```
+
+3. Put the public key in `VAPID_PUBLIC_KEY` in [`src/lib/push.ts`](src/lib/push.ts) and commit it (it is public), or set a `VITE_VAPID_PUBLIC_KEY` Actions variable. Until one of these is set, the Push reminder switch stays hidden.
+4. Deploy the function, rules and index:
+
+   ```bash
+   npm --prefix functions install
+   npx firebase deploy --only functions,firestore
+   ```
+
+   The first deploy asks to enable the Cloud Functions, Cloud Build, Artifact Registry, Cloud Scheduler and Secret Manager APIs, and offers an Artifact Registry clean-up policy. Accept it so old function images don't build up.
+
+Logs are in the Firebase console under **Functions → Logs**, or with `npx firebase functions:log`.
 
 ## GitHub Pages
 

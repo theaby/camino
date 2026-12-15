@@ -83,6 +83,42 @@ describe('firestore rules', () => {
     expect((await call('users/bob', 'alice', 'PATCH', xp)).status).toBe(403)
   })
 
+  const push = (overrides: Record<string, unknown> = {}) => ({
+    fields: {
+      endpoint: { stringValue: 'https://fcm.googleapis.com/fcm/send/abc' },
+      p256dh: { stringValue: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM' },
+      auth: { stringValue: 'tBHItJI5svbpez7KI4CCXg' },
+      time: { stringValue: '19:00' },
+      timeZone: { stringValue: 'America/Chicago' },
+      nextAt: { timestampValue: '2026-12-16T01:00:00Z' },
+      ...overrides,
+    },
+  })
+
+  it('lets a person save, read and delete their own push reminder device', async () => {
+    expect((await call('users/alice/push/device1', 'alice', 'PATCH', push())).status).toBe(200)
+    expect((await call('users/alice/push/device1', 'alice', 'GET')).status).toBe(200)
+    const removed = await fetch(documentUrl('users/alice/push/device1'), {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${token('alice')}` },
+    })
+    expect(removed.status).toBe(200)
+  })
+
+  it('rejects push devices for someone else or signed out', async () => {
+    expect((await call('users/alice/push/device1', 'bob', 'PATCH', push())).status).toBe(403)
+    expect((await call('users/alice/push/device1', null, 'PATCH', push())).status).toBe(403)
+    expect((await call('users/alice/push/device1', 'alice', 'PATCH', push())).status).toBe(200)
+    expect((await call('users/alice/push/device1', 'bob', 'GET')).status).toBe(403)
+  })
+
+  it('rejects a push device with bad or extra fields', async () => {
+    expect((await call('users/alice/push/d', 'alice', 'PATCH', push({ time: { stringValue: '7pm' } }))).status).toBe(403)
+    expect((await call('users/alice/push/d', 'alice', 'PATCH', push({ endpoint: { stringValue: 'http://x' } }))).status).toBe(403)
+    expect((await call('users/alice/push/d', 'alice', 'PATCH', push({ nextAt: { stringValue: 'soon' } }))).status).toBe(403)
+    expect((await call('users/alice/push/d', 'alice', 'PATCH', push({ admin: { booleanValue: true } }))).status).toBe(403)
+  })
+
   it('rejects documents outside the user progress path', async () => {
     expect((await call('courses/spanish', 'alice', 'PATCH', xp)).status).toBe(403)
     expect((await call('courses/spanish', 'alice', 'GET')).status).toBe(403)

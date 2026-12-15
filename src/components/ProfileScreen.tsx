@@ -5,6 +5,9 @@ import { currentStreak, dailyXpOn, DAILY_GOAL, FREEZE_EVERY, MAX_FREEZES, type P
 import { dueReviewKeys } from '../lib/review'
 import { navigate } from '../lib/route'
 import { downloadCalendarFile, isTime, notificationsSupported, type ReminderSettings } from '../lib/reminders'
+import { needsHomeScreen, pushSupported } from '../lib/push'
+
+export type PushResult = 'on' | 'off' | 'denied' | 'error'
 
 type InstallPrompt = Event & {
   prompt: () => Promise<void>
@@ -19,6 +22,8 @@ type Props = {
   syncState: SyncState
   reminder: ReminderSettings
   onReminderChange: (next: ReminderSettings) => void
+  /** Turns server push reminders on or off for this device. Null when accounts aren't configured. */
+  onPushChange: ((on: boolean) => Promise<PushResult>) | null
   onToggleSound: () => void
   onReset: () => void
   onSignOut: () => void
@@ -32,6 +37,7 @@ export function ProfileScreen({
   syncState,
   reminder,
   onReminderChange,
+  onPushChange,
   onToggleSound,
   onReset,
   onSignOut,
@@ -80,7 +86,7 @@ export function ProfileScreen({
           hold {MAX_FREEZES}.
         </p>
       </section>
-      <ReminderCard reminder={reminder} onChange={onReminderChange} />
+      <ReminderCard reminder={reminder} onChange={onReminderChange} signedIn={email !== null} onPushChange={onPushChange} />
       <section className="panel-card">
         <h2>Sound</h2>
         <p>Short tones for right and wrong answers. Spanish audio uses your browser’s voice.</p>
@@ -188,12 +194,26 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-function ReminderCard({ reminder, onChange }: { reminder: ReminderSettings; onChange: (next: ReminderSettings) => void }) {
+function ReminderCard({
+  reminder,
+  onChange,
+  signedIn,
+  onPushChange,
+}: {
+  reminder: ReminderSettings
+  onChange: (next: ReminderSettings) => void
+  signedIn: boolean
+  onPushChange: ((on: boolean) => Promise<PushResult>) | null
+}) {
   const supported = notificationsSupported()
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
     supported ? Notification.permission : 'unsupported',
   )
+  const [busy, setBusy] = useState(false)
+  const [pushError, setPushError] = useState(false)
   const on = reminder.notify && permission === 'granted'
+  const pushAvailable = onPushChange !== null && pushSupported()
+  const homeScreenFirst = needsHomeScreen()
 
   async function toggleNotify() {
     if (on) {
@@ -203,6 +223,16 @@ function ReminderCard({ reminder, onChange }: { reminder: ReminderSettings; onCh
     const result = permission === 'granted' ? 'granted' : await Notification.requestPermission()
     setPermission(result)
     if (result === 'granted') onChange({ ...reminder, notify: true })
+  }
+
+  async function togglePush() {
+    if (!onPushChange || busy) return
+    setBusy(true)
+    setPushError(false)
+    const result = await onPushChange(!reminder.push)
+    setBusy(false)
+    if (result === 'denied') setPermission('denied')
+    if (result === 'error') setPushError(true)
   }
 
   return (
@@ -218,25 +248,58 @@ function ReminderCard({ reminder, onChange }: { reminder: ReminderSettings; onCh
           }}
         />
       </label>
+      {pushAvailable ? (
+        <>
+          <p>
+            <strong>Push reminder:</strong> arrives at this time even when Camino is closed, only on days you haven’t
+            practiced yet.
+          </p>
+          {!signedIn ? (
+            <p className="fine">Sign in to turn this on. The reminder checks your synced progress to skip days you practiced.</p>
+          ) : homeScreenFirst && !reminder.push ? (
+            <p className="fine">
+              On iPhone and iPad, add Camino to your Home Screen first (Share, then Add to Home Screen), and open it from
+              there.
+            </p>
+          ) : permission === 'denied' && !reminder.push ? (
+            <p className="fine">Notifications are blocked for Camino. Allow them in the browser’s site settings to turn this on.</p>
+          ) : (
+            <button
+              type="button"
+              className="btn-quiet"
+              aria-pressed={reminder.push}
+              disabled={busy}
+              onClick={() => void togglePush()}
+            >
+              {reminder.push ? 'Push reminder on' : 'Push reminder off'}
+            </button>
+          )}
+          {pushError ? <p className="fine">Couldn’t reach the server. Check your connection and try again.</p> : null}
+        </>
+      ) : null}
       <p>
-        <strong>Calendar:</strong> adds a daily event at this time to your phone or computer calendar. This one always
-        arrives, even when Camino is closed.
+        <strong>Calendar:</strong> adds a daily event at this time to your phone or computer calendar. It arrives even
+        when Camino is closed, including on days you already practiced.
       </p>
       <button type="button" className="btn-quiet" onClick={() => downloadCalendarFile(reminder.time)}>
         Add to calendar
       </button>
-      <p>
-        <strong>Notification:</strong> only while Camino is open or in the background on this device, and only on days
-        you haven’t practiced yet. Browsers don’t let a website wake a closed app without a server.
-      </p>
-      {permission === 'unsupported' ? (
-        <p className="fine">This browser can’t show notifications. Use the calendar reminder instead.</p>
-      ) : permission === 'denied' ? (
-        <p className="fine">Notifications are blocked for Camino. Allow them in the browser’s site settings to turn this on.</p>
-      ) : (
-        <button type="button" className="btn-quiet" aria-pressed={on} onClick={() => void toggleNotify()}>
-          {on ? 'Notification on' : 'Notification off'}
-        </button>
+      {reminder.push ? null : (
+        <>
+          <p>
+            <strong>Notification:</strong> only while Camino is open or in the background on this device, and only on
+            days you haven’t practiced yet.
+          </p>
+          {permission === 'unsupported' ? (
+            <p className="fine">This browser can’t show notifications. Use the calendar reminder instead.</p>
+          ) : permission === 'denied' ? (
+            <p className="fine">Notifications are blocked for Camino. Allow them in the browser’s site settings to turn this on.</p>
+          ) : (
+            <button type="button" className="btn-quiet" aria-pressed={on} onClick={() => void toggleNotify()}>
+              {on ? 'Notification on' : 'Notification off'}
+            </button>
+          )}
+        </>
       )}
     </section>
   )
