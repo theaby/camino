@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { isLessonUnlocked, levels, nextIncomplete, requiredLessons } from '../data/catalog'
-import { DAILY_GOAL, dailyXpOn, dueVocabIds, type Progress } from '../lib/progress'
+import { DAILY_GOAL, dailyXpOn, type Progress } from '../lib/progress'
+import { dueReviewKeys } from '../lib/review'
 import { navigate } from '../lib/route'
 import { CheckIcon, LockIcon } from './Icons'
 import { PathCompanion } from './PathCompanion'
@@ -19,7 +20,7 @@ export function PathScreen({ progress, today, companionMood, onCompanionIdle, on
   const done = required.filter((lesson) => progress.completedLessons.includes(lesson.id)).length
   const earnedToday = dailyXpOn(progress, today)
   const goalPct = Math.min(100, Math.round((earnedToday / DAILY_GOAL) * 100))
-  const due = dueVocabIds(progress, today).length
+  const due = dueReviewKeys(progress, today).length
   const hello = greeting()
 
   return (
@@ -74,7 +75,7 @@ export function PathScreen({ progress, today, companionMood, onCompanionIdle, on
 
           {due > 0 ? (
             <button type="button" className="due-banner" onClick={() => navigate('/review')}>
-              {due} {due === 1 ? 'word' : 'words'} ready to review
+              {due} {due === 1 ? 'item' : 'items'} ready to review
             </button>
           ) : null}
 

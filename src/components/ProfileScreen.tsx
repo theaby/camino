@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { requiredLessons } from '../data/catalog'
 import type { SyncState } from '../lib/useSyncedProgress'
-import { dailyXpOn, DAILY_GOAL, dueVocabIds, type Progress } from '../lib/progress'
+import { dailyXpOn, DAILY_GOAL, type Progress } from '../lib/progress'
+import { dueReviewKeys } from '../lib/review'
 import { navigate } from '../lib/route'
 
 type InstallPrompt = Event & {
@@ -25,7 +26,7 @@ export function ProfileScreen({ progress, today, configured, email, syncState, o
   const [install, setInstall] = useState<InstallPrompt | null>(null)
   const required = requiredLessons()
   const cleared = required.filter((lesson) => progress.completedLessons.includes(lesson.id)).length
-  const due = dueVocabIds(progress, today).length
+  const due = dueReviewKeys(progress, today).length
 
   useEffect(() => {
     const onPrompt = (event: Event) => {

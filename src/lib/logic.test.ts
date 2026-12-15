@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { course, vocab } from '../data/course'
-import { allLessons, isLessonUnlocked, vocabById } from '../data/catalog'
-import { draftReady, settleExercise } from './grade'
+import { allLessons, exerciseById, isLessonUnlocked, vocabById } from '../data/catalog'
+import { draftReady, settleExercise, vocabIdsOf } from './grade'
+import { orderForAttempt } from './lessonOrder'
 import {
   addDays,
+  applyGrades,
   applyLessonResult,
   applyReviewResult,
   bumpStreak,
   dailyXpOn,
-  dueVocabIds,
+  dueItemKeys,
   emptyProgress,
-  nextInterval,
+  exerciseKey,
   sanitizeProgress,
   XP_LESSON_BONUS,
+  XP_REPLAY_CORRECT,
 } from './progress'
-import { buildReviewExercises } from './review'
+import { buildReviewExercises, buildReviewRun, reviewKeyFor } from './review'
+import { pickSpanishVoice } from './speech'
+import { firstMemory, intervalFor, nextMemory, retrievability } from './srs'
 import { answersMatch, conjugateMatch, markAnswer, normalize, speakMatch } from './text'
 
 describe('answers', () => {
@@ -68,10 +73,7 @@ describe('streak and review scheduling', () => {
     expect(bumpStreak(first, '2026-11-07').streak).toBe(1)
   })
 
-  it('grows intervals after a miss, and resets on another miss', () => {
-    expect(nextInterval(0)).toBe(1)
-    expect(nextInterval(1)).toBe(3)
-    expect(nextInterval(3)).toBe(7)
+  it('schedules misses now, and brings back right answers too', () => {
     const missed = applyLessonResult(
       emptyProgress(),
       'greetings-hello',
@@ -88,8 +90,9 @@ describe('streak and review scheduling', () => {
     ).state
     expect(missed.completedLessons).toEqual([])
     expect(missed.cards.adios).toMatchObject({ due: '2026-11-04', interval: 0, lapses: 1 })
-    expect(missed.cards.hola).toBeUndefined()
-    expect(dueVocabIds(missed, '2026-11-04')).toEqual(['adios'])
+    expect(missed.cards.hola).toMatchObject({ due: '2026-11-08', interval: 4, lapses: 0, reps: 1, last: '2026-11-04' })
+    expect(dueItemKeys(missed, '2026-11-04')).toEqual(['adios'])
+    expect(dueItemKeys(missed, '2026-11-08')).toEqual(['adios', 'hola'])
 
     const reviewed = applyReviewResult(
       missed,
@@ -97,7 +100,7 @@ describe('streak and review scheduling', () => {
       '2026-11-04',
     ).state
     expect(reviewed.cards.adios?.due).toBe(addDays('2026-11-04', 1))
-    expect(dueVocabIds(reviewed, '2026-11-04')).toEqual([])
+    expect(dueItemKeys(reviewed, '2026-11-04')).toEqual([])
 
     const missedAgain = applyReviewResult(
       reviewed,
@@ -125,10 +128,67 @@ describe('streak and review scheduling', () => {
       { outcome: 'complete', correct: 2, graded: 2, grades: [] },
       '2026-11-04',
     )
-    expect(replay.xpGained).toBe(20)
+    expect(replay.xpGained).toBe(2 * XP_REPLAY_CORRECT)
+    expect(replay.xpGained).toBeLessThan(first.xpGained)
     expect(replay.state.completedLessons).toEqual(['greetings-hello'])
     expect(isLessonUnlocked('greetings-how', replay.state.completedLessons)).toBe(true)
     expect(isLessonUnlocked('numbers-1', replay.state.completedLessons)).toBe(false)
+  })
+
+  it('spaces reviews further apart after each on-time success', () => {
+    let state = applyGrades(emptyProgress(), [{ vocabId: 'hola', correct: true }], '2026-01-01')
+    const gaps: number[] = []
+    for (let round = 0; round < 4; round++) {
+      const card = state.cards.hola!
+      gaps.push(card.interval)
+      state = applyGrades(state, [{ vocabId: 'hola', correct: true }], card.due)
+    }
+    for (let i = 1; i < gaps.length; i++) expect(gaps[i]!).toBeGreaterThan(gaps[i - 1]!)
+    const lapse = applyGrades(state, [{ vocabId: 'hola', correct: false }], state.cards.hola!.due).cards.hola!
+    expect(lapse.interval).toBe(0)
+    expect(lapse.stability).toBeLessThan(state.cards.hola!.stability)
+  })
+
+  it('counts a miss and a later fix in one round as a miss', () => {
+    const state = applyGrades(
+      emptyProgress(),
+      [
+        { vocabId: 'hola', correct: false },
+        { vocabId: 'hola', correct: true },
+      ],
+      '2026-11-04',
+    )
+    expect(state.cards.hola).toMatchObject({ lapses: 1, interval: 0, reps: 1 })
+  })
+
+  it('follows the FSRS memory model', () => {
+    expect(retrievability(0, 5)).toBe(1)
+    expect(retrievability(5, 5)).toBeCloseTo(0.9, 5)
+    expect(intervalFor(10)).toBe(10)
+    expect(intervalFor(10_000)).toBe(365)
+    const start = firstMemory(true)
+    const late = nextMemory(start, true, 10)
+    const early = nextMemory(start, true, 1)
+    expect(late.stability).toBeGreaterThan(early.stability)
+    expect(nextMemory(start, false, 4).difficulty).toBeGreaterThan(start.difficulty)
+  })
+
+  it('keeps old review cards on the same schedule when it upgrades them', () => {
+    const upgraded = sanitizeProgress({
+      xp: 340,
+      streak: 6,
+      completedLessons: ['greetings-hello'],
+      cards: {
+        hola: { vocabId: 'hola', interval: 7, due: '2026-11-10', lapses: 1 },
+        adios: { vocabId: 'adios', interval: 0, due: '2026-11-04', lapses: 2 },
+      },
+    })
+    expect(upgraded.xp).toBe(340)
+    expect(upgraded.streak).toBe(6)
+    expect(upgraded.cards.hola).toMatchObject({ due: '2026-11-10', interval: 7, lapses: 1, stability: 7, last: '2026-11-03' })
+    expect(upgraded.cards.adios).toMatchObject({ due: '2026-11-04', interval: 0, lapses: 2, last: '2026-11-04' })
+    expect(upgraded.cards.adios!.difficulty).toBeGreaterThan(upgraded.cards.hola!.difficulty)
+    expect(sanitizeProgress(JSON.parse(JSON.stringify(upgraded)))).toEqual(upgraded)
   })
 
   it('drops broken saved progress instead of crashing', () => {
@@ -215,5 +275,58 @@ describe('course', () => {
       if (exercise.type === 'type') expect(exercise.answer.length).toBeGreaterThan(0)
       if (exercise.type === 'speak') expect(exercise.phrase.length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('sentence review and lesson order', () => {
+  it('gives sentence and verb exercises their own review card', () => {
+    const lessons = allLessons()
+    const bank = lessons.flatMap((lesson) => lesson.exercises).find((exercise) => exercise.type === 'bank')!
+    const conj = lessons.flatMap((lesson) => lesson.exercises).find((exercise) => exercise.type === 'conjugate')!
+    const choice = lessons.flatMap((lesson) => lesson.exercises).find((exercise) => exercise.type === 'choice')!
+    expect(reviewKeyFor(bank)).toBe(exerciseKey(bank.id))
+    expect(reviewKeyFor(conj)).toBe(exerciseKey(conj.id))
+    expect(reviewKeyFor(choice)).toBeNull()
+
+    const run = buildReviewRun([exerciseKey(bank.id), 'hola', exerciseKey('gone-from-course')], vocab, 7)
+    expect(run).toHaveLength(2)
+    expect(run.map((exercise) => exercise.id)).toContain(bank.id)
+    expect(exerciseById.get(bank.id)).toBe(bank)
+  })
+
+  it('reorders each attempt but introduces every word before it is reused', () => {
+    for (const lesson of allLessons().slice(0, 40)) {
+      const orders = new Set<string>()
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const order = orderForAttempt(lesson.exercises, seed)
+        expect([...order].sort((a, b) => a.id.localeCompare(b.id))).toEqual(
+          [...lesson.exercises].sort((a, b) => a.id.localeCompare(b.id)),
+        )
+        const firstUse = new Map<string, string>()
+        for (const exercise of lesson.exercises) {
+          for (const id of vocabIdsOf(exercise)) if (!firstUse.has(id)) firstUse.set(id, exercise.id)
+        }
+        const seen = new Set<string>()
+        for (const exercise of order) {
+          for (const id of vocabIdsOf(exercise)) {
+            const intro = firstUse.get(id)!
+            expect(intro === exercise.id || seen.has(intro)).toBe(true)
+          }
+          seen.add(exercise.id)
+        }
+        orders.add(order.map((exercise) => exercise.id).join())
+      }
+      expect(orders.size).toBeGreaterThan(1)
+    }
+  })
+})
+
+describe('speech', () => {
+  it('prefers a Latin American voice over a Spain voice', () => {
+    const voices = [{ lang: 'es-ES' }, { lang: 'en-US' }, { lang: 'es-US' }, { lang: 'es-MX' }]
+    expect(pickSpanishVoice(voices)?.lang).toBe('es-MX')
+    expect(pickSpanishVoice([{ lang: 'es-ES' }, { lang: 'es_AR' }])?.lang).toBe('es_AR')
+    expect(pickSpanishVoice([{ lang: 'es-ES' }])?.lang).toBe('es-ES')
+    expect(pickSpanishVoice([{ lang: 'en-GB' }])).toBeUndefined()
   })
 })

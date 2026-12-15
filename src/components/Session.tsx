@@ -7,6 +7,7 @@ import {
   missedVocabIds,
   type SessionSummary,
 } from '../lib/progress'
+import { reviewKeyFor } from '../lib/review'
 import { stopSpeaking } from '../lib/speech'
 import { playCue } from '../lib/sound'
 import { ExerciseBody } from './ExerciseBody'
@@ -25,6 +26,10 @@ type Props = {
   onResult: (summary: SessionSummary) => void
   onExit: () => void
   onRetry?: () => void
+  /** Varies per attempt: answer options and tiles are shuffled with it. */
+  seed: number
+  /** Put each missed exercise back at the end of the round once. Off for timed papers. */
+  repeatMisses?: boolean
 }
 
 type Phase = 'answer' | 'feedback' | 'summary'
@@ -39,7 +44,10 @@ export function Session({
   onResult,
   onExit,
   onRetry,
+  seed,
+  repeatMisses = true,
 }: Props) {
+  const [queue, setQueue] = useState<Exercise[]>(exercises)
   const [index, setIndex] = useState(0)
   const [phase, setPhase] = useState<Phase>('answer')
   const [hearts, setHearts] = useState(HEARTS_PER_LESSON)
@@ -62,8 +70,11 @@ export function Session({
   const gradedRef = useRef(0)
   const gradesRef = useRef<SessionSummary['grades']>([])
   const phaseRef = useRef<Phase>(phase)
+  const requeued = useRef(new Set<string>())
 
-  const exercise = exercises[index]
+  const exercise = queue[index]
+  /** Repeats of missed exercises come after the first pass and do not count toward the score. */
+  const repeat = index >= exercises.length
   const timed = typeof timedSeconds === 'number' && timedSeconds > 0
 
   const onDraft = useCallback((next: Draft | null) => {
@@ -133,19 +144,29 @@ export function Session({
       if (!exercise || lock.current || phase !== 'answer') return
       lock.current = true
       const settlement = settleExercise(exercise, nextDraft)
-      const nextCorrect = correct + (settlement.correct ? 1 : 0)
-      const nextGraded = graded + (settlement.skipped ? 0 : 1)
-      const nextGrades = [...grades, ...settlement.grades]
+      const itemKey = settlement.skipped ? null : reviewKeyFor(exercise)
+      const nextCorrect = correct + (settlement.correct && !repeat ? 1 : 0)
+      const nextGraded = graded + (settlement.skipped || repeat ? 0 : 1)
+      const nextGrades = [
+        ...grades,
+        ...settlement.grades,
+        ...(itemKey ? [{ vocabId: itemKey, correct: settlement.correct }] : []),
+      ]
       const nextHearts = settlement.heart && heartsEnabled ? hearts - 1 : hearts
-      setResult(settlement)
+      const failed = heartsEnabled && nextHearts <= 0
+      const again =
+        repeatMisses && !failed && !settlement.correct && !settlement.skipped && !requeued.current.has(exercise.id)
+      if (again) requeued.current.add(exercise.id)
+      const nextLength = queue.length + (again ? 1 : 0)
+      if (again) setQueue((current) => [...current, exercise])
+      setResult(again ? { ...settlement, note: [settlement.note, 'This one comes back at the end.'].filter(Boolean).join(' ') } : settlement)
       setCorrect(nextCorrect)
       setGraded(nextGraded)
       setGrades(nextGrades)
       setHearts(nextHearts)
       setPhase('feedback')
       if (sound && !settlement.skipped) playCue(settlement.correct ? 'ok' : 'no')
-      const failed = heartsEnabled && nextHearts <= 0
-      if (failed || index + 1 >= exercises.length) {
+      if (failed || index + 1 >= nextLength) {
         commit({
           outcome: failed ? 'hearts' : 'complete',
           correct: nextCorrect,
@@ -154,7 +175,7 @@ export function Session({
         })
       }
     },
-    [commit, correct, exercise, exercises.length, graded, grades, hearts, heartsEnabled, index, phase, sound],
+    [commit, correct, exercise, graded, grades, hearts, heartsEnabled, index, phase, queue.length, repeat, repeatMisses, sound],
   )
 
   useEffect(() => {
@@ -171,7 +192,7 @@ export function Session({
   function continueOn() {
     if (!result) return
     const failed = heartsEnabled && hearts <= 0
-    if (failed || index + 1 >= exercises.length) {
+    if (failed || index + 1 >= queue.length) {
       commit({
         outcome: failed ? 'hearts' : 'complete',
         correct,
@@ -204,7 +225,7 @@ export function Session({
   }
 
   const prompt = promptFor(exercise)
-  const progress = ((phase === 'answer' ? index : index + 1) / exercises.length) * 100
+  const progress = ((phase === 'answer' ? index : index + 1) / queue.length) * 100
   const missed = missedVocabIds(grades)
     .map((id) => vocabById.get(id))
     .filter((entry) => entry !== undefined)
@@ -225,9 +246,9 @@ export function Session({
             className="bar"
             role="progressbar"
             aria-valuemin={0}
-            aria-valuemax={exercises.length}
-            aria-valuenow={Math.min(exercises.length, phase === 'answer' ? index : index + 1)}
-            aria-label={`${title}, exercise ${index + 1} of ${exercises.length}`}
+            aria-valuemax={queue.length}
+            aria-valuenow={Math.min(queue.length, phase === 'answer' ? index : index + 1)}
+            aria-label={`${title}, exercise ${index + 1} of ${queue.length}`}
           >
             <span style={{ width: `${progress}%` }} />
           </div>
@@ -260,7 +281,7 @@ export function Session({
               {reward.streak > 0 ? `${reward.streak} day streak.` : ''}
             </p>
             {timedOut ? <p>The clock ran out. Graded answers still count, and you can practice the paper again.</p> : null}
-            {outcome === 'hearts' ? <p>Missed words are saved for Review. This lesson stays open.</p> : null}
+            {outcome === 'hearts' ? <p>What you practiced is saved for Review. This lesson stays open.</p> : null}
             {missed.length > 0 ? (
               <ul className="missed">
                 {missed.map((entry) => (
@@ -288,7 +309,7 @@ export function Session({
         <>
           <div className="session-body" ref={bodyRef}>
             <div className="session-body-inner">
-              <p className="kicker">{exerciseKicker(exercise)}</p>
+              <p className="kicker">{repeat ? `Try again · ${exerciseKicker(exercise)}` : exerciseKicker(exercise)}</p>
               {exercise.type === 'speak' ? (
                 <>
                   <h1 className="prompt" lang="es">
@@ -302,8 +323,9 @@ export function Session({
                 </h1>
               ) : null}
               <ExerciseBody
-                key={exercise.id}
+                key={`${index}-${exercise.id}`}
                 exercise={exercise}
+                seed={(seed + index) >>> 0}
                 disabled={phase !== 'answer'}
                 revealed={phase === 'feedback' ? result : null}
                 onDraft={onDraft}

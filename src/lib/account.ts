@@ -68,7 +68,14 @@ export function guestContribution(baseline: Progress | null, current: Progress):
   const cards: Record<string, SrsCard> = {}
   for (const [id, card] of Object.entries(current.cards)) {
     const previous = baseline.cards[id]
-    if (!previous || card.due !== previous.due || card.lapses !== previous.lapses || card.interval !== previous.interval) {
+    if (
+      !previous ||
+      card.due !== previous.due ||
+      card.lapses !== previous.lapses ||
+      card.interval !== previous.interval ||
+      card.reps !== previous.reps ||
+      card.last !== previous.last
+    ) {
       cards[id] = card
     }
   }
@@ -99,11 +106,13 @@ export function guestContribution(baseline: Progress | null, current: Progress):
   }
 }
 
+/** Two devices reviewed the same item: keep the copy that brings it back sooner. */
 function preferCard(current: SrsCard | undefined, incoming: SrsCard): SrsCard {
   if (!current) return incoming
   if (incoming.lapses !== current.lapses) return incoming.lapses > current.lapses ? incoming : current
   if (incoming.due !== current.due) return incoming.due < current.due ? incoming : current
-  return incoming.interval < current.interval ? incoming : current
+  if (incoming.interval !== current.interval) return incoming.interval < current.interval ? incoming : current
+  return incoming.reps > current.reps ? incoming : current
 }
 
 function preferStat(current: LessonStat | undefined, incoming: LessonStat): LessonStat {

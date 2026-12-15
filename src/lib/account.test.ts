@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { lessonIdsBefore, requiredLessonsInLevel } from '../data/catalog'
-import { emptyProgress, grantLessons, type Progress } from './progress'
+import { emptyProgress, grantLessons, sanitizeProgress, type Progress, type SrsCard } from './progress'
 import { firebaseConfigFrom, guestContribution, mergeAccount } from './account'
 import { resolveFirebaseConfig } from './firebase-config'
 import { userInitials } from './initials'
 
-function progress(partial: Partial<Progress>): Progress {
-  return { ...emptyProgress(), ...partial }
+type SavedCard = Pick<SrsCard, 'vocabId' | 'interval' | 'due' | 'lapses'> & Partial<SrsCard>
+
+/** Cards are written the way older versions saved them, so every merge test also covers the upgrade. */
+function progress(partial: Partial<Omit<Progress, 'cards'>> & { cards?: Record<string, SavedCard> }): Progress {
+  return sanitizeProgress({ ...emptyProgress(), ...partial })
 }
 
 describe('firebase config', () => {

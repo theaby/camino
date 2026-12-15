@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getRedirectResult, onAuthStateChanged, signOut, type User } from 'firebase/auth'
-import { isLessonUnlocked, lessonById, lessonIdsBefore, requiredLessonsInLevel, vocab, vocabForIds } from './data/catalog'
+import { isLessonUnlocked, lessonById, lessonIdsBefore, requiredLessonsInLevel, vocab } from './data/catalog'
 import { AccountScreen } from './components/AccountScreen'
 import { LevelQuiz } from './components/LevelQuiz'
 import { PathScreen } from './components/PathScreen'
@@ -8,8 +8,8 @@ import { ProfileScreen } from './components/ProfileScreen'
 import { ReviewScreen } from './components/ReviewScreen'
 import { Session } from './components/Session'
 import { FlameIcon, LearnIcon, MarkIcon, PersonIcon, ReviewIcon } from './components/Icons'
-import { buildReviewExercises } from './lib/review'
-import { hashSeed } from './lib/shuffle'
+import { attemptSeed, orderForAttempt } from './lib/lessonOrder'
+import { buildReviewRun, dueReviewKeys } from './lib/review'
 import { getFirebase } from './lib/firebase'
 import { userInitials } from './lib/initials'
 import { useSyncedProgress } from './lib/useSyncedProgress'
@@ -18,7 +18,6 @@ import {
   applyReviewResult,
   dailyXpOn,
   DAILY_GOAL,
-  dueVocabIds,
   grantLessons,
   resetProgress,
   todayISO,
@@ -36,7 +35,7 @@ export function App() {
   const { progress, setProgress, syncState } = useSyncedProgress(user, authReady, configured)
   const [route, setRoute] = useState<Route>(() => readRoute())
   const [attempt, setAttempt] = useState(0)
-  const [reviewRun, setReviewRun] = useState<ReturnType<typeof buildReviewExercises> | null>(null)
+  const [reviewRun, setReviewRun] = useState<{ exercises: ReturnType<typeof buildReviewRun>; seed: number } | null>(null)
   const [companionMood, setCompanionMood] = useState<'idle' | 'celebrate'>('idle')
 
   useEffect(() => {
@@ -52,7 +51,7 @@ export function App() {
   const tab: 'path' | 'review' | 'profile' =
     route.name === 'review' ? 'review' : route.name === 'profile' || route.name === 'account' ? 'profile' : 'path'
   const today = todayISO()
-  const due = dueVocabIds(progress, today).length
+  const due = dueReviewKeys(progress, today).length
   const inLesson = route.name === 'lesson'
   const inReviewRun = route.name === 'review' && reviewRun !== null
   const focused = inLesson || inReviewRun
@@ -122,9 +121,9 @@ export function App() {
                 <ReviewScreen
                   progress={progress}
                   today={today}
-                  onStart={(ids) => {
-                    const items = vocabForIds(ids)
-                    setReviewRun(buildReviewExercises(items, vocab, hashSeed(`${today}:${ids.join(',')}`)))
+                  onStart={(keys) => {
+                    const seed = attemptSeed()
+                    setReviewRun({ exercises: buildReviewRun(keys, vocab, seed), seed })
                   }}
                 />
               ) : null}
@@ -211,7 +210,8 @@ export function App() {
         <Session
           key={`review-${attempt}`}
           title="Review"
-          exercises={reviewRun}
+          exercises={reviewRun.exercises}
+          seed={reviewRun.seed}
           heartsEnabled={false}
           sound={progress.sound}
           preview={(summary) => {
@@ -246,6 +246,14 @@ function LessonRoute({
   onRetry: () => void
 }) {
   const lesson = lessonById(lessonId)
+  // A new order and a new shuffle on every attempt. Timed papers keep their written order.
+  const run = useMemo(() => {
+    const seed = attemptSeed()
+    if (!lesson) return { exercises: [], seed }
+    const timedPaper = typeof lesson.timedSeconds === 'number' && lesson.timedSeconds > 0
+    return { exercises: timedPaper ? lesson.exercises : orderForAttempt(lesson.exercises, seed), seed }
+    // `attempt` changes on "Try again", which asks for a new order.
+  }, [lesson, attempt])
   if (!lesson) {
     return (
       <section className="panel narrow">
@@ -272,8 +280,10 @@ function LessonRoute({
     <Session
       key={`${lesson.id}-${attempt}`}
       title={lesson.title}
-      exercises={lesson.exercises}
+      exercises={run.exercises}
+      seed={run.seed}
       heartsEnabled={!timed}
+      repeatMisses={!timed}
       timedSeconds={timed}
       sound={progress.sound}
       preview={(summary) => {
