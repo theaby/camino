@@ -11,6 +11,7 @@ import { reviewKeyFor } from '../lib/review'
 import { stopSpeaking } from '../lib/speech'
 import { playCue } from '../lib/sound'
 import { ExerciseBody } from './ExerciseBody'
+import { Eagle } from './characters/Eagle'
 import { HintText } from './HintText'
 import { HeartIcon } from './Icons'
 
@@ -272,6 +273,12 @@ export function Session({
       {phase === 'summary' && reward ? (
         <div className="session-body">
           <div className="session-body-inner summary">
+            <Eagle
+              className="summary-cami"
+              size={132}
+              mood={outcome === 'complete' ? 'cheer' : 'worried'}
+              label={outcome === 'complete' ? 'Cami is cheering' : 'Cami looks worried'}
+            />
             <p className="kicker">{outcome === 'complete' ? title : 'Round over'}</p>
             <h1>
               {outcome === 'complete' ? (timedOut ? 'Time is up' : 'Lesson complete') : 'Out of hearts'}
@@ -342,15 +349,22 @@ export function Session({
           <footer className="session-footer" data-result={phase === 'feedback' ? feedbackKind(result) : 'idle'}>
             <div className="session-footer-inner">
               {phase === 'feedback' && result ? (
-                <div className="feedback" aria-live="polite">
-                  <p className="feedback-title">
-                    {result.skipped ? 'Skipped' : result.correct ? praise(index) : 'Correct answer'}
-                  </p>
-                  <p className="feedback-line" lang="es">
-                    {result.line}
-                  </p>
-                  {result.note ? <p className="feedback-note">{result.note}</p> : null}
-                  {result.heart && heartsEnabled ? <p className="feedback-heart">−1 heart</p> : null}
+                <div className="feedback-row">
+                  <Eagle
+                    className="feedback-cami"
+                    size={60}
+                    mood={result.skipped ? 'idle' : result.correct ? 'cheer' : 'worried'}
+                  />
+                  <div className="feedback" aria-live="polite">
+                    <p className="feedback-title">
+                      {result.skipped ? 'Skipped' : result.correct ? praise(index) : 'Correct answer'}
+                    </p>
+                    <p className="feedback-line" lang="es">
+                      {result.line}
+                    </p>
+                    {result.note ? <p className="feedback-note">{result.note}</p> : null}
+                    {result.heart && heartsEnabled ? <p className="feedback-heart">−1 heart</p> : null}
+                  </div>
                 </div>
               ) : (
                 <p className="footer-hint">{footerHint(exercise)}</p>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 14 160 160" role="img" aria-label="Camino">
+  <defs><clipPath id="c"><circle cx="100" cy="94" r="78"/></clipPath></defs>
+  <circle cx="100" cy="94" r="78" fill="#1f7a4d"/>
+  <path d="M64 58 L44 50 L58 66 L42 70 L62 78 Z" fill="#fff6e6"/>
+  <path d="M136 58 L156 50 L142 66 L158 70 L138 78 Z" fill="#fff6e6"/>
+  <ellipse cx="100" cy="168" rx="62" ry="58" fill="#c98a3a" clip-path="url(#c)"/>
+  <circle cx="100" cy="76" r="44" fill="#fff6e6"/>
+  <path d="M60 64 Q100 50 140 64 Q100 58 60 64 Z" fill="#f3e4c8"/>
+  <circle cx="82" cy="76" r="9.5" fill="#f0b429"/><circle cx="83" cy="77" r="6.2" fill="#1c2430"/><circle cx="85.5" cy="73.5" r="2.4" fill="#fff"/>
+  <circle cx="118" cy="76" r="9.5" fill="#f0b429"/><circle cx="117" cy="77" r="6.2" fill="#1c2430"/><circle cx="119.5" cy="73.5" r="2.4" fill="#fff"/>
+  <g stroke="#7a4a1c" stroke-width="6" stroke-linecap="round" fill="none"><path d="M70 62 Q82 58 93 66"/><path d="M107 66 Q118 58 130 62"/></g>
+  <path d="M90 98 Q100 104 108 100 Q104 112 96 110 Q91 106 90 98 Z" fill="#d9820f"/>
+  <path d="M84 88 Q100 76 118 86 Q126 98 116 114 Q113 104 104 100 Q90 99 84 88 Z" fill="#f5a524"/>
+  <path d="M64 112 Q100 128 136 112 L128 124 Q100 138 72 124 Z" fill="#f0b429"/>
+</svg>

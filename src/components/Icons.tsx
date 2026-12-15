@@ -1,6 +1,6 @@
 type IconProps = { className?: string }
 
-const MARK_SRC = `${import.meta.env.BASE_URL}brand/eagle-mark-64.png`
+const MARK_SRC = `${import.meta.env.BASE_URL}brand/cami-mark.svg`
 
 export function MarkIcon({ className }: IconProps) {
   return <img className={className} src={MARK_SRC} width={32} height={32} alt="" decoding="async" />
