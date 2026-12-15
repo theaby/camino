@@ -18,6 +18,8 @@ import { userInitials } from './lib/initials'
 import { useSyncedProgress } from './lib/useSyncedProgress'
 import { loadReminder, saveReminder, type ReminderSettings } from './lib/reminders'
 import { usePracticeReminder } from './lib/usePracticeReminder'
+import { disablePush, enablePush, pushSupported, refreshPush } from './lib/push'
+import type { PushResult } from './components/ProfileScreen'
 import {
   applyLessonResult,
   applyReviewResult,
@@ -56,6 +58,54 @@ export function App() {
   const [companionMood, setCompanionMood] = useState<'idle' | 'celebrate'>('idle')
   const [reminder, setReminder] = useState<ReminderSettings>(loadReminder)
   usePracticeReminder(reminder, progress.lastPractice, setReminder)
+
+  const updateReminder = (next: ReminderSettings) => {
+    saveReminder(next)
+    setReminder(next)
+  }
+
+  // Keep this device's push document current (time, time zone, subscription). If the
+  // subscription or permission is gone, show push as off.
+  const uid = user?.uid ?? null
+  useEffect(() => {
+    if (!firebase || !uid || !reminder.push || !pushSupported()) return
+    let cancelled = false
+    refreshPush(firebase.db, uid, reminder.time)
+      .then((active) => {
+        if (!active && !cancelled) updateReminder({ ...loadReminder(), push: false })
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [firebase, uid, reminder.push, reminder.time])
+
+  async function changePush(on: boolean): Promise<PushResult> {
+    if (!firebase || !uid) return 'error'
+    try {
+      if (!on) {
+        await disablePush(firebase.db, uid)
+        updateReminder({ ...reminder, push: false })
+        return 'off'
+      }
+      const permission = await enablePush(firebase.db, uid, reminder.time)
+      if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'error'
+      updateReminder({ ...reminder, push: true })
+      return 'on'
+    } catch {
+      return 'error'
+    }
+  }
+
+  async function signOutEverywhere() {
+    if (!firebase) return
+    // Reminders belong to the account, so stop them on this device before signing out.
+    if (reminder.push && uid) {
+      await disablePush(firebase.db, uid).catch(() => undefined)
+      updateReminder({ ...reminder, push: false })
+    }
+    await signOut(firebase.auth)
+  }
 
   useEffect(() => {
     const sync = () => setRoute(readRoute())
@@ -179,15 +229,11 @@ export function App() {
                   email={user?.email ?? null}
                   syncState={syncState}
                   reminder={reminder}
-                  onReminderChange={(next) => {
-                    saveReminder(next)
-                    setReminder(next)
-                  }}
+                  onReminderChange={updateReminder}
+                  onPushChange={configured ? changePush : null}
                   onToggleSound={() => setProgress((current) => ({ ...current, sound: !current.sound }))}
                   onReset={() => setProgress((current) => resetProgress(current))}
-                  onSignOut={() => {
-                    if (firebase) void signOut(firebase.auth)
-                  }}
+                  onSignOut={() => void signOutEverywhere()}
                 />
               ) : null}
               {route.name === 'account' ? (

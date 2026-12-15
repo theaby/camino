@@ -17,6 +17,8 @@ describe('practice reminders', () => {
     expect(shouldNotify(on, null, '2026-12-15', true)).toBe(false)
     expect(shouldNotify({ ...on, lastNotified: '2026-12-15' }, null, '2026-12-15', false)).toBe(false)
     expect(shouldNotify(DEFAULT_REMINDER, null, '2026-12-15', false)).toBe(false)
+    // The server sends push reminders, so the in-app one stays quiet.
+    expect(shouldNotify({ ...on, push: true }, null, '2026-12-15', false)).toBe(false)
   })
 
   it('keeps only valid saved settings', () => {
@@ -25,7 +27,9 @@ describe('practice reminders', () => {
       time: '07:30',
       notify: true,
       lastNotified: '2026-12-15',
+      push: false,
     })
+    expect(sanitizeReminder({ time: '07:30', push: true }).push).toBe(true)
   })
 
   it('writes a daily calendar event with an alert', () => {
