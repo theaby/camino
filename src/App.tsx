@@ -25,7 +25,17 @@ import {
   type SessionSummary,
 } from './lib/progress'
 import { navigate, readRoute, type Route } from './lib/route'
-import { placementItems, quizCleared, startingLevel, testOutItems } from './data/placement'
+import {
+  drawItems,
+  itemsForLevel,
+  placementItems,
+  PLACEMENT_PER_LEVEL,
+  startingLevel,
+  TEST_OUT_COUNT,
+  TEST_OUT_PASS,
+  testOutCleared,
+  testOutItems,
+} from './data/placement'
 import { CEFR_LEVELS, type CefrLevel } from './data/types'
 
 export function App() {
@@ -128,28 +138,7 @@ export function App() {
                 />
               ) : null}
               {route.name === 'placement' ? (
-                <LevelQuiz
-                  title="Placement"
-                  intro="Answer without looking things up. This only decides where you start."
-                  items={placementItems}
-                  summarize={(answers) => {
-                    const level = startingLevel(answers)
-                    if (level === 'A1') {
-                      return { title: 'Start at A1', body: 'The basics are still the right place. Nothing is skipped, and your XP stays put.' }
-                    }
-                    return {
-                      title: `Start at ${level}`,
-                      body: `Lessons before ${level} will be marked done. Your XP and review words stay as they are.`,
-                    }
-                  }}
-                  confirmLabel="Save and continue"
-                  onConfirm={(answers) => {
-                    const level = startingLevel(answers)
-                    setProgress((current) => grantLessons(current, lessonIdsBefore(level)))
-                    navigate('/')
-                  }}
-                  onCancel={() => navigate('/')}
-                />
+                <PlacementQuiz setProgress={setProgress} />
               ) : null}
               {route.name === 'test-out' ? (
                 <TestOut
@@ -317,8 +306,43 @@ function useAuth(configured: boolean): { user: User | null; authReady: boolean }
   return { user, authReady }
 }
 
+function PlacementQuiz({ setProgress }: { setProgress: (update: (current: Progress) => Progress) => void }) {
+  const [seed] = useState(attemptSeed)
+  const items = useMemo(() => drawItems(placementItems, PLACEMENT_PER_LEVEL, seed), [seed])
+  return (
+    <LevelQuiz
+      title="Placement"
+      intro="Answer without looking things up. This only decides where you start."
+      items={items}
+      seed={seed}
+      summarize={(answers) => {
+        const level = startingLevel(answers, items)
+        if (level === 'A1') {
+          return { title: 'Start at A1', body: 'The basics are still the right place. Nothing is skipped, and your XP stays put.' }
+        }
+        return {
+          title: `Start at ${level}`,
+          body: `Lessons before ${level} will be marked done. Your XP and review items stay as they are.`,
+        }
+      }}
+      confirmLabel="Save and continue"
+      onConfirm={(answers) => {
+        const level = startingLevel(answers, items)
+        setProgress((current) => grantLessons(current, lessonIdsBefore(level)))
+        navigate('/')
+      }}
+      onCancel={() => navigate('/')}
+    />
+  )
+}
+
 function TestOut({ level, onPass, onCancel }: { level: string; onPass: (ids: string[]) => void; onCancel: () => void }) {
   const known = CEFR_LEVELS.find((entry) => entry === level)
+  const [seed] = useState(attemptSeed)
+  const items = useMemo(
+    () => (known ? drawItems(itemsForLevel(testOutItems, known), TEST_OUT_COUNT, seed) : []),
+    [known, seed],
+  )
   if (!known) {
     return (
       <div className="panel">
@@ -329,21 +353,22 @@ function TestOut({ level, onPass, onCancel }: { level: string; onPass: (ids: str
       </div>
     )
   }
-  const items = testOutItems.filter((item) => item.level === known)
+  const needed = Math.ceil(items.length * TEST_OUT_PASS)
   return (
     <LevelQuiz
       title={`Test out of ${known}`}
-      intro="Three of four clears this level."
+      intro={`${needed} of ${items.length} clears this level.`}
       items={items}
+      seed={seed}
       summarize={(answers) => {
-        const passed = quizCleared(items, answers)
+        const passed = testOutCleared(items, answers)
         return passed
           ? { title: `${known} is done`, body: 'Those lessons are marked done. Your XP does not change.' }
           : { title: 'Not yet', body: `Stay with ${known} for now. Nothing is marked done.` }
       }}
       confirmLabel="Back to the path"
       onConfirm={(answers) => {
-        if (quizCleared(items, answers)) onPass(requiredLessonsInLevel(known as CefrLevel).map((lesson) => lesson.id))
+        if (testOutCleared(items, answers)) onPass(requiredLessonsInLevel(known as CefrLevel).map((lesson) => lesson.id))
         else onCancel()
       }}
       onCancel={onCancel}
