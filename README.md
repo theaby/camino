@@ -162,6 +162,23 @@ One-time setup:
 
 Logs are in the Firebase console under **Functions → Logs**, or with `npx firebase functions:log`.
 
+### Spending kill switch
+
+A second function, `stopBillingOverBudget`, switches billing off for `camino-ce661` once a month's actual cost reaches the project's budget (for example $5). The budget publishes its status to the `billing-budget` Pub/Sub topic several times a day. Below the budget the function only logs it. At 100% it unlinks the project from its billing account through the Cloud Billing API ([Google's guide](https://cloud.google.com/billing/docs/how-to/disable-billing-with-notifications)).
+
+With billing off, the project is back on the free Spark limits: sign-in, Firestore and the website keep working within those limits, but Cloud Functions stop, so push reminders stop until billing is linked again. Budget data lags by a few hours, so the final bill can end slightly above the budget.
+
+One-time setup:
+
+1. Create a service account with ID `billing-guard` and the **Project Billing Manager** role (Google Cloud console → IAM & Admin → Service accounts → Create service account). The function runs as this account, so only it can unlink billing.
+2. Enable the Cloud Billing API (APIs & Services → Library → Cloud Billing API).
+3. Deploy: `npx firebase deploy --only functions`. This creates the `billing-budget` topic.
+4. In Billing → Budgets & alerts, edit the budget, tick **Connect a Pub/Sub topic to this budget**, pick `camino-ce661` and `billing-budget`, and save.
+
+To check it without spending anything, publish `{"costAmount": 1, "budgetAmount": 5, "currencyCode": "USD"}` to the topic (Pub/Sub → Topics → billing-budget → Messages → Publish message). The log shows "Under budget, billing stays on".
+
+To turn billing back on, link the billing account again under Billing → Account management (or **Modify billing** in the Firebase console's Usage and billing page), then run `npx firebase deploy --only functions` if reminders don't resume.
+
 ## GitHub Pages
 
 Pushes to `main` run [`.github/workflows/pages.yml`](.github/workflows/pages.yml), which builds `dist` and deploys it with GitHub Actions. The site is <https://theaby.github.io/camino/>. The Vite `base` in `vite.config.ts` is `/camino/`, and the manifest `start_url` and `scope` use that same path. The production build includes the `camino-ce661` web config. The Pages workflow still passes `VITE_FIREBASE_*` repository variables through, and a complete set replaces that config.

@@ -1,9 +1,12 @@
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore, Timestamp, type QueryDocumentSnapshot } from 'firebase-admin/firestore'
 import { logger } from 'firebase-functions'
-import { defineSecret } from 'firebase-functions/params'
+import { defineSecret, projectID } from 'firebase-functions/params'
+import { onMessagePublished } from 'firebase-functions/pubsub'
 import { onSchedule } from 'firebase-functions/scheduler'
+import { GoogleAuth } from 'google-auth-library'
 import webpush from 'web-push'
+import { BUDGET_TOPIC, overBudget, parseBudgetNotification } from './billing'
 import { planReminder, REMINDER_MESSAGE } from './schedule'
 import { publicKeyFor } from './vapid'
 
@@ -91,5 +94,54 @@ export const sendReminders = onSchedule(
       }
     }
     if (due.size > 0) logger.info('Reminders handled', counts)
+  },
+)
+
+type BillingInfo = { billingEnabled?: boolean; billingAccountName?: string }
+
+/**
+ * The spending kill switch. The $5 budget publishes its status to the billing-budget topic several
+ * times a day. Once this month's cost reaches the budget, this unlinks the project from its billing
+ * account, which drops it back to the free Spark limits: Cloud Functions, including sendReminders,
+ * stop until billing is linked again by hand.
+ *
+ * Runs as the billing-guard service account, which needs the Project Billing Manager role.
+ */
+export const stopBillingOverBudget = onMessagePublished(
+  { topic: BUDGET_TOPIC, serviceAccount: 'billing-guard@', retry: false, maxInstances: 1 },
+  async (event) => {
+    let json: unknown
+    try {
+      json = event.data.message.json
+    } catch {
+      json = null
+    }
+    const notification = parseBudgetNotification(json)
+    if (!notification) {
+      logger.warn('Ignored a message that is not a budget notification', { messageId: event.data.message.messageId })
+      return
+    }
+    const { costAmount, budgetAmount, currencyCode, budgetDisplayName } = notification
+    if (!overBudget(notification)) {
+      logger.info('Under budget, billing stays on', { budgetDisplayName, costAmount, budgetAmount, currencyCode })
+      return
+    }
+
+    const name = `projects/${projectID.value()}/billingInfo`
+    const client = await new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-billing'] }).getClient()
+    const url = `https://cloudbilling.googleapis.com/v1/${name}`
+    const current = await client.request<BillingInfo>({ url })
+    if (!current.data.billingEnabled) {
+      logger.info('Over budget, billing is already off', { costAmount, budgetAmount, currencyCode })
+      return
+    }
+    await client.request<BillingInfo>({ url, method: 'PUT', data: { billingAccountName: '' } })
+    logger.error('Over budget: billing switched off for this project', {
+      budgetDisplayName,
+      costAmount,
+      budgetAmount,
+      currencyCode,
+      previousBillingAccount: current.data.billingAccountName,
+    })
   },
 )
