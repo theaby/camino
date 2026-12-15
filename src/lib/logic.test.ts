@@ -25,6 +25,11 @@ import { firstMemory, intervalFor, nextMemory, retrievability } from './srs'
 import { answersMatch, conjugateMatch, markAnswer, normalize, speakMatch } from './text'
 
 describe('answers', () => {
+  it('ignores an ellipsis like other punctuation', () => {
+    expect(normalize('Quizá salga temprano… no: quizá salgo temprano')).toBe(normalize('quiza salga temprano no quiza salgo temprano'))
+    expect(markAnswer('Quizá salga temprano... no, quizá salgo temprano', 'Quizá salga temprano… no: quizá salgo temprano').match).toBe(true)
+  })
+
   it('ignores accents, case, and Spanish punctuation', () => {
     expect(normalize('  ¿Cómo estás? ')).toBe('como estas')
     expect(answersMatch('adios', 'Adiós')).toBe(true)
@@ -93,6 +98,11 @@ describe('streak and review scheduling', () => {
     expect(bumpStreak(state, addDays(state.lastPractice!, 3))).toMatchObject({ streak: 22, freezes: 0 })
     expect(bumpStreak(state, addDays(state.lastPractice!, 4))).toMatchObject({ streak: 1, freezes: 2 })
     expect(sanitizeProgress({ freezes: 9 }).freezes).toBe(2)
+  })
+
+  it('ends the streak when the clock goes back past the last practice', () => {
+    const state = { ...emptyProgress(), streak: 5, freezes: 1, lastPractice: '2026-11-12' }
+    expect(bumpStreak(state, '2026-11-11')).toMatchObject({ streak: 1, lastPractice: '2026-11-11' })
   })
 
   it('schedules misses now, and brings back right answers too', () => {
@@ -377,6 +387,24 @@ describe('tap for meaning', () => {
     expect(segmentWithHints('¿Cómo estás?', index).some((segment) => segment.hint)).toBe(false)
     expect(segmentWithHints('Hola', index).some((segment) => segment.hint)).toBe(false)
     expect(segmentWithHints('Hola, tú', index).filter((segment) => segment.hint)).toHaveLength(2)
+  })
+
+  it('keeps words apart that differ only by an accent', () => {
+    const accents = buildHintIndex([
+      { id: 'si-yes', es: 'sí', en: 'yes' },
+      { id: 'el-pronoun', es: 'él', en: 'he' },
+      { id: 'te', es: 'té', en: 'tea' },
+      { id: 'the', es: 'el', en: 'the' },
+    ])
+    const hinted = segmentWithHints('Si él quiere té, el té.', accents)
+      .filter((segment) => segment.hint)
+      .map((segment) => [segment.text, segment.hint!.en])
+    expect(hinted).toEqual([
+      ['él', 'he'],
+      ['té', 'tea'],
+      ['el', 'the'],
+      ['té', 'tea'],
+    ])
   })
 })
 

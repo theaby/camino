@@ -252,7 +252,8 @@ export function currentStreak(state: Progress, today: string): number {
 export function bumpStreak(state: Progress, today: string): Progress {
   if (state.lastPractice === today) return state
   const missed = missedDays(state, today)
-  const kept = state.lastPractice !== null && state.streak > 0 && missed <= state.freezes
+  // A last practice dated after today (the clock went back) ends the streak, as before freezes.
+  const kept = state.lastPractice !== null && state.lastPractice < today && state.streak > 0 && missed <= state.freezes
   const streak = kept ? state.streak + 1 : 1
   const freezes = (kept ? state.freezes - missed : state.freezes) + (streak % FREEZE_EVERY === 0 ? 1 : 0)
   return {

@@ -15,9 +15,11 @@ type Props = {
   onRequestCheck: () => void
   /** Changes with each attempt, so options and tiles are not in the same place every time. */
   seed: number
+  /** Tap-to-define on Spanish text. Off in timed mock papers. */
+  hints?: boolean
 }
 
-export function ExerciseBody({ exercise, disabled, revealed, onDraft, onSkip, onRequestCheck, seed }: Props) {
+export function ExerciseBody({ exercise, disabled, revealed, onDraft, onSkip, onRequestCheck, seed, hints = true }: Props) {
   return (
     <div className="exercise" data-disabled={disabled ? 'true' : 'false'} data-exercise-type={exercise.type} data-exercise-id={exercise.id}>
       {exercise.type === 'choice' || exercise.type === 'listen' ? (
@@ -34,7 +36,7 @@ export function ExerciseBody({ exercise, disabled, revealed, onDraft, onSkip, on
         <TypeExercise exercise={exercise} disabled={disabled} onDraft={onDraft} onRequestCheck={onRequestCheck} />
       ) : null}
       {exercise.type === 'read' ? (
-        <ReadExercise exercise={exercise} seed={seed} revealed={revealed} disabled={disabled} onDraft={onDraft} />
+        <ReadExercise exercise={exercise} seed={seed} revealed={revealed} disabled={disabled} hints={hints} onDraft={onDraft} />
       ) : null}
       {exercise.type === 'conjugate' ? (
         <ConjugateExercise exercise={exercise} disabled={disabled} onDraft={onDraft} onRequestCheck={onRequestCheck} />
@@ -404,12 +406,14 @@ function ReadExercise({
   seed,
   revealed,
   disabled,
+  hints,
   onDraft,
 }: {
   exercise: Extract<Exercise, { type: 'read' }>
   seed: number
   revealed: Settlement | null
   disabled: boolean
+  hints: boolean
   onDraft: (draft: Draft | null) => void
 }) {
   const options = useMemo(() => shuffle(exercise.options, hashSeed(`${exercise.id}:${seed}`)), [exercise.id, exercise.options, seed])
@@ -418,7 +422,7 @@ function ReadExercise({
   return (
     <>
       <article className="passage" lang="es">
-        <HintText text={exercise.passage} vocabIds={exercise.vocabIds} />
+        {hints ? <HintText text={exercise.passage} vocabIds={exercise.vocabIds} /> : exercise.passage}
       </article>
       <div className="options" role="group" aria-label="Answers">
         {options.map((option) => {

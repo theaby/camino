@@ -327,7 +327,7 @@ export function Session({
                 </>
               ) : prompt ? (
                 <h1 className="prompt" lang={prompt.lang}>
-                  {prompt.lang === 'es' && phase === 'answer' ? (
+                  {prompt.lang === 'es' && phase === 'answer' && !timed ? (
                     <HintText text={prompt.text} vocabIds={exercise.type === 'match' ? [] : exercise.vocabIds} />
                   ) : (
                     prompt.text
@@ -343,6 +343,7 @@ export function Session({
                 onDraft={onDraft}
                 onSkip={() => submit({ kind: 'speak-skip' })}
                 onRequestCheck={check}
+                hints={!timed}
               />
             </div>
           </div>

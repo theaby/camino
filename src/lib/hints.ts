@@ -1,5 +1,10 @@
 import type { Vocab } from '../data/types'
-import { normalize } from './text'
+import { foldMarks } from './text'
+
+/** Accents stay: si and sí, el and él, te and té are different words. */
+function hintKey(text: string): string {
+  return foldMarks(text.normalize('NFC'))
+}
 
 export type Hint = { es: string; en: string }
 export type Segment = { text: string; hint?: Hint }
@@ -13,7 +18,7 @@ export type HintIndex = Map<string, Hint>
 function keysFor(es: string): string[] {
   const keys = new Set<string>()
   for (const part of es.split(/\s*\/\s*/)) {
-    const key = normalize(part.replace(/\(.*?\)/g, ' '))
+    const key = hintKey(part.replace(/\(.*?\)/g, ' '))
     if (!key) continue
     keys.add(key)
     const [first, ...rest] = key.split(' ')
@@ -75,7 +80,7 @@ export function segmentWithHints(text: string, index: HintIndex): Segment[] {
       const current = tokens[j]
       if (!current?.word) break
       words.push(current.text)
-      const hint = index.get(normalize(words.join(' ')))
+      const hint = index.get(hintKey(words.join(' ')))
       if (hint) found = { end: j, hint, words: words.length }
       const gap = tokens[j + 1]
       if (!gap || !/^\s+$/.test(gap.text)) break

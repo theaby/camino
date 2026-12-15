@@ -169,4 +169,22 @@ describe('account merge', () => {
     expect(synced.completedLessons).toContain('a1-ask')
     expect(synced.completedLessons).not.toContain('b1-mock-reading')
   })
+
+  it('takes streak freezes from the side whose streak wins', () => {
+    const remote = progress({ streak: 9, freezes: 0, lastPractice: '2026-12-10' })
+    const staleGuest = progress({ streak: 7, freezes: 1, lastPractice: '2026-12-07' })
+    expect(mergeAccount(remote, staleGuest, false)).toMatchObject({ streak: 9, freezes: 0 })
+    const newerGuest = progress({ streak: 10, freezes: 0, lastPractice: '2026-12-11' })
+    expect(mergeAccount(progress({ streak: 7, freezes: 1, lastPractice: '2026-12-07' }), newerGuest, false)).toMatchObject({
+      streak: 10,
+      freezes: 0,
+    })
+    const sameDay = progress({ streak: 9, freezes: 1, lastPractice: '2026-12-10' })
+    expect(mergeAccount(remote, sameDay, false).freezes).toBe(0)
+  })
+
+  it('sends no freezes from a guest with no newer practice', () => {
+    const linked = progress({ streak: 7, freezes: 1, lastPractice: '2026-12-07' })
+    expect(guestContribution(linked, linked).progress.freezes).toBe(0)
+  })
 })

@@ -94,7 +94,7 @@ export function guestContribution(baseline: Progress | null, current: Progress):
     progress: normalizeProgress({
       xp: Math.max(0, current.xp - baseline.xp),
       streak: practicedLater ? current.streak : 0,
-      freezes: current.freezes,
+      freezes: practicedLater ? current.freezes : 0,
       lastPractice: practicedLater ? current.lastPractice : null,
       dailyXp: sameDaily ? Math.max(0, current.dailyXp - baseline.dailyXp) : current.dailyXp,
       dailyXpDate:
@@ -148,15 +148,23 @@ function combinedDaily(remote: Progress, extra: Progress, isDelta: boolean): Pic
   }
 }
 
-function combinedStreak(remote: Progress, extra: Progress): Pick<Progress, 'streak' | 'lastPractice'> {
-  if (!extra.lastPractice) return { streak: remote.streak, lastPractice: remote.lastPractice }
+/**
+ * Streak, last practice, and freezes come from the same side, so a freeze spent on one
+ * device is not handed back by the other.
+ */
+function combinedStreak(remote: Progress, extra: Progress): Pick<Progress, 'streak' | 'lastPractice' | 'freezes'> {
+  if (!extra.lastPractice) return { streak: remote.streak, lastPractice: remote.lastPractice, freezes: remote.freezes }
   if (!remote.lastPractice || extra.lastPractice > remote.lastPractice) {
-    return { streak: extra.streak > 0 ? extra.streak : 1, lastPractice: extra.lastPractice }
+    return { streak: extra.streak > 0 ? extra.streak : 1, lastPractice: extra.lastPractice, freezes: extra.freezes }
   }
   if (extra.lastPractice < remote.lastPractice) {
-    return { streak: remote.streak, lastPractice: remote.lastPractice }
+    return { streak: remote.streak, lastPractice: remote.lastPractice, freezes: remote.freezes }
   }
-  return { streak: Math.max(remote.streak, extra.streak), lastPractice: remote.lastPractice }
+  return {
+    streak: Math.max(remote.streak, extra.streak),
+    lastPractice: remote.lastPractice,
+    freezes: Math.min(remote.freezes, extra.freezes),
+  }
 }
 
 /** Fold guest progress into the account document without dropping lessons or review cards. */
@@ -169,7 +177,6 @@ export function mergeAccount(remote: Progress, extra: Progress, isDelta: boolean
   return normalizeProgress({
     xp: combinedXp(remote, extra, isDelta),
     ...combinedStreak(remote, extra),
-    freezes: Math.max(remote.freezes, extra.freezes),
     ...daily,
     completedLessons: [...new Set([...remote.completedLessons, ...extra.completedLessons])],
     stories: [...new Set([...remote.stories, ...extra.stories])],
