@@ -11,6 +11,7 @@ import { reviewKeyFor } from '../lib/review'
 import { stopSpeaking } from '../lib/speech'
 import { playCue } from '../lib/sound'
 import { ExerciseBody } from './ExerciseBody'
+import { HintText } from './HintText'
 import { HeartIcon } from './Icons'
 
 export type Reward = { xpGained: number; streak: number }
@@ -319,7 +320,11 @@ export function Session({
                 </>
               ) : prompt ? (
                 <h1 className="prompt" lang={prompt.lang}>
-                  {prompt.text}
+                  {prompt.lang === 'es' && phase === 'answer' ? (
+                    <HintText text={prompt.text} vocabIds={exercise.type === 'match' ? [] : exercise.vocabIds} />
+                  ) : (
+                    prompt.text
+                  )}
                 </h1>
               ) : null}
               <ExerciseBody

@@ -3,6 +3,7 @@ import type { Exercise } from '../data/types'
 import type { Draft, Settlement } from '../lib/grade'
 import { hashSeed, shuffle } from '../lib/shuffle'
 import { canRecognizeSpeech, speakSpanish, startRecognition, stopSpeaking } from '../lib/speech'
+import { HintText } from './HintText'
 import { MicIcon, SpeakerIcon } from './Icons'
 
 type Props = {
@@ -331,7 +332,7 @@ function ReadExercise({
   return (
     <>
       <article className="passage" lang="es">
-        {exercise.passage}
+        <HintText text={exercise.passage} vocabIds={exercise.vocabIds} />
       </article>
       <div className="options" role="group" aria-label="Answers">
         {options.map((option) => {

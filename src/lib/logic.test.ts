@@ -19,6 +19,7 @@ import {
   XP_REPLAY_CORRECT,
 } from './progress'
 import { buildReviewExercises, buildReviewRun, reviewKeyFor } from './review'
+import { buildHintIndex, segmentWithHints } from './hints'
 import { pickSpanishVoice } from './speech'
 import { firstMemory, intervalFor, nextMemory, retrievability } from './srs'
 import { answersMatch, conjugateMatch, markAnswer, normalize, speakMatch } from './text'
@@ -351,3 +352,31 @@ describe('speech', () => {
     expect(pickSpanishVoice([{ lang: 'en-GB' }])).toBeUndefined()
   })
 })
+
+describe('tap for meaning', () => {
+  const index = buildHintIndex([
+    { id: 'hola', es: 'hola', en: 'hello' },
+    { id: 'como-estas', es: '¿Cómo estás?', en: 'How are you?' },
+    { id: 'cafe', es: 'el café', en: 'coffee' },
+    { id: 'tu', es: 'tú / usted', en: 'you' },
+  ])
+
+  it('marks known words and the longest known phrase', () => {
+    const segments = segmentWithHints('Hola, ¿cómo estás? Quiero café.', index)
+    const hinted = segments.filter((segment) => segment.hint).map((segment) => [segment.text, segment.hint!.en])
+    expect(hinted).toEqual([
+      ['Hola', 'hello'],
+      ['cómo estás', 'How are you?'],
+      ['café', 'coffee'],
+    ])
+    expect(segments.map((segment) => segment.text).join('')).toBe('Hola, ¿cómo estás? Quiero café.')
+    expect(segmentWithHints('Usted', index).some((segment) => segment.hint)).toBe(false)
+  })
+
+  it('gives no hint when the hint would be the whole answer', () => {
+    expect(segmentWithHints('¿Cómo estás?', index).some((segment) => segment.hint)).toBe(false)
+    expect(segmentWithHints('Hola', index).some((segment) => segment.hint)).toBe(false)
+    expect(segmentWithHints('Hola, tú', index).filter((segment) => segment.hint)).toHaveLength(2)
+  })
+})
+
