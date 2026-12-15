@@ -1,6 +1,7 @@
 import './characters.css'
 
 export type EagleMood = 'idle' | 'talk' | 'cheer' | 'worried' | 'fly'
+export type EagleDesign = 'friendly' | 'fledgling'
 
 type Props = {
   mood?: EagleMood
@@ -8,6 +9,7 @@ type Props = {
   className?: string
   /** Read out to screen readers. Leave empty when the eagle is decoration. */
   label?: string
+  design?: EagleDesign
 }
 
 const FEATHER = '#c98a3a'
@@ -20,11 +22,74 @@ const INK = '#1c2430'
 const SCARF = '#1f7a4d'
 const SCARF_DARK = '#145c38'
 
+/** Soft brows set high, big shiny eyes, rounded head feathers, a small hooked beak. */
+function FriendlyFace() {
+  return (
+    <>
+      <path d="M66 54 C52 44 46 58 58 64 C46 64 48 78 62 76 Z" fill={HEAD} />
+      <path d="M134 54 C148 44 154 58 142 64 C154 64 152 78 138 76 Z" fill={HEAD} />
+      <circle cx="100" cy="78" r="44" fill={HEAD} />
+      <circle cx="68" cy="94" r="8" fill="#f6a8a0" opacity="0.6" />
+      <circle cx="132" cy="94" r="8" fill="#f6a8a0" opacity="0.6" />
+      <g className="char-eyes">
+        <g className="char-eye">
+          <ellipse cx="82" cy="78" rx="9" ry="11" fill={INK} />
+          <circle cx="85" cy="73" r="3.6" fill="#fff" />
+          <circle cx="79.5" cy="83" r="1.6" fill="#fff" />
+        </g>
+        <g className="char-eye">
+          <ellipse cx="118" cy="78" rx="9" ry="11" fill={INK} />
+          <circle cx="121" cy="73" r="3.6" fill="#fff" />
+          <circle cx="115.5" cy="83" r="1.6" fill="#fff" />
+        </g>
+      </g>
+      <path className="char-happy-eyes" d="M73 80 q9 -11 18 0 M109 80 q9 -11 18 0" stroke={INK} strokeWidth="4.5" fill="none" strokeLinecap="round" />
+      <g className="char-brows" stroke="#b9865a" strokeWidth="4" strokeLinecap="round" fill="none">
+        <path className="char-brow char-brow-left" d="M73 58 Q82 52 91 57" />
+        <path className="char-brow char-brow-right" d="M109 57 Q118 52 127 58" />
+      </g>
+      <path className="eagle-beak-lower" d="M92 99 Q100 104 107 101 Q103 110 97 109 Q93 106 92 99 Z" fill={BEAK_DARK} />
+      <path d="M88 91 Q100 82 112 90 Q116 99 109 106 Q106 100 100 99 Q91 99 88 91 Z" fill={BEAK} />
+    </>
+  )
+}
+
+/** A young eagle: fluffy crown, no brows, big eyes, a short beak. */
+function FledglingFace() {
+  return (
+    <>
+      <circle cx="100" cy="80" r="45" fill={HEAD} />
+      <path d="M84 40 C84 28 96 28 98 38 C100 26 114 28 112 40 C120 34 126 42 118 48 L82 48 C74 42 78 34 84 40 Z" fill={HEAD} />
+      <circle cx="68" cy="96" r="8.5" fill="#f6a8a0" opacity="0.6" />
+      <circle cx="132" cy="96" r="8.5" fill="#f6a8a0" opacity="0.6" />
+      <g className="char-eyes">
+        <g className="char-eye">
+          <circle cx="81" cy="80" r="12" fill={INK} />
+          <circle cx="85" cy="75" r="4.4" fill="#fff" />
+          <circle cx="77.5" cy="85" r="2" fill="#fff" />
+        </g>
+        <g className="char-eye">
+          <circle cx="119" cy="80" r="12" fill={INK} />
+          <circle cx="123" cy="75" r="4.4" fill="#fff" />
+          <circle cx="115.5" cy="85" r="2" fill="#fff" />
+        </g>
+      </g>
+      <path className="char-happy-eyes" d="M71 82 q10 -12 20 0 M109 82 q10 -12 20 0" stroke={INK} strokeWidth="4.5" fill="none" strokeLinecap="round" />
+      <g className="char-brows" stroke="#b9865a" strokeWidth="3.5" strokeLinecap="round" fill="none" opacity="0">
+        <path className="char-brow char-brow-left" d="M73 60 Q81 55 89 59" />
+        <path className="char-brow char-brow-right" d="M111 59 Q119 55 127 60" />
+      </g>
+      <path className="eagle-beak-lower" d="M93 101 Q100 105 106 102 Q103 109 98 109 Q94 106 93 101 Z" fill={BEAK_DARK} />
+      <path d="M89 94 Q100 86 111 93 Q113 100 107 105 Q104 101 100 100 Q92 100 89 94 Z" fill={BEAK} />
+    </>
+  )
+}
+
 /**
  * Cami, Camino's eagle. Vector art, so every part moves on its own: the moods are CSS
  * animations on named parts (wings, beak, eyes, brows), switched with data-mood.
  */
-export function Eagle({ mood = 'idle', size = 160, className = '', label }: Props) {
+export function Eagle({ mood = 'idle', size = 160, className = '', label, design = 'friendly' }: Props) {
   return (
     <svg
       className={`char eagle ${className}`}
@@ -68,32 +133,7 @@ export function Eagle({ mood = 'idle', size = 160, className = '', label }: Prop
             strokeLinejoin="round"
           />
           <g className="char-head">
-            <path d="M64 58 L44 50 L58 66 L42 70 L62 78 Z" fill={HEAD} />
-            <path d="M136 58 L156 50 L142 66 L158 70 L138 78 Z" fill={HEAD} />
-            <circle cx="100" cy="76" r="44" fill={HEAD} />
-            <path d="M60 64 Q100 50 140 64 Q100 58 60 64 Z" fill="#f3e4c8" />
-            <circle cx="70" cy="92" r="6" fill="#f4a6a0" opacity="0.55" />
-            <circle cx="130" cy="92" r="6" fill="#f4a6a0" opacity="0.55" />
-            <g className="char-eyes">
-              <g className="char-eye">
-                <circle cx="82" cy="76" r="9.5" fill="#f0b429" />
-                <circle cx="83" cy="77" r="6.2" fill={INK} />
-                <circle cx="85.5" cy="73.5" r="2.4" fill="#fff" />
-              </g>
-              <g className="char-eye">
-                <circle cx="118" cy="76" r="9.5" fill="#f0b429" />
-                <circle cx="117" cy="77" r="6.2" fill={INK} />
-                <circle cx="119.5" cy="73.5" r="2.4" fill="#fff" />
-              </g>
-            </g>
-            <path className="char-happy-eyes" d="M74 76 q8 -10 16 0 M110 76 q8 -10 16 0" stroke={INK} strokeWidth="4.5" fill="none" strokeLinecap="round" />
-            <g className="char-brows" stroke="#7a4a1c" strokeWidth="6" strokeLinecap="round" fill="none">
-              <path className="char-brow char-brow-left" d="M70 62 Q82 58 93 66" />
-              <path className="char-brow char-brow-right" d="M107 66 Q118 58 130 62" />
-            </g>
-            <path className="eagle-beak-lower" d="M90 98 Q100 104 108 100 Q104 112 96 110 Q91 106 90 98 Z" fill={BEAK_DARK} />
-            <path d="M84 88 Q100 76 118 86 Q126 98 116 114 Q113 104 104 100 Q90 99 84 88 Z" fill={BEAK} />
-            <path d="M92 86 q4 -2 8 0" stroke={BEAK_DARK} strokeWidth="2.5" fill="none" strokeLinecap="round" />
+            {design === 'fledgling' ? <FledglingFace /> : <FriendlyFace />}
             <path className="char-sweat" d="M142 46 q9 14 0 20 q-9 -6 0 -20 z" fill="#4fb3e8" />
           </g>
           <g className="eagle-scarf">

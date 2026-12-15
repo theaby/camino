@@ -86,3 +86,4 @@
   .char[data-mood='cheer'] .eagle-wing-left { transform: rotate(110deg); }
   .char[data-mood='cheer'] .eagle-wing-right { transform: rotate(-110deg); }
 }
+.char[data-mood='worried'] .char-brows { opacity: 1; }
