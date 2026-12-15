@@ -9,6 +9,10 @@ export const XP_LESSON_BONUS = 20
 export const XP_REVIEW = 5
 /** Replaying a finished lesson still counts, but pays less than learning it the first time. */
 export const XP_REPLAY_CORRECT = 3
+/** Streak freezes you can hold at once. */
+export const MAX_FREEZES = 2
+/** A freeze is earned each time the streak reaches a multiple of this many days. */
+export const FREEZE_EVERY = 7
 
 /** Review keys for sentence and grammar items start with this, then the exercise id. */
 export const EXERCISE_KEY_PREFIX = 'ex:'
@@ -54,6 +58,11 @@ export type LessonStat = {
 export type Progress = {
   xp: number
   streak: number
+  /**
+   * Streak freezes held. A missed day uses one instead of ending the streak.
+   * Earned every FREEZE_EVERY streak days, up to MAX_FREEZES.
+   */
+  freezes: number
   lastPractice: string | null
   dailyXp: number
   dailyXpDate: string | null
@@ -75,6 +84,7 @@ export function emptyProgress(): Progress {
   return {
     xp: 0,
     streak: 0,
+    freezes: 0,
     lastPractice: null,
     dailyXp: 0,
     dailyXpDate: null,
@@ -167,6 +177,7 @@ export function sanitizeProgress(value: unknown): Progress {
   return {
     xp: asNumber(raw.xp),
     streak: asNumber(raw.streak),
+    freezes: Math.min(MAX_FREEZES, asNumber(raw.freezes)),
     lastPractice: typeof raw.lastPractice === 'string' ? raw.lastPractice : null,
     dailyXp: asNumber(raw.dailyXp),
     dailyXpDate: typeof raw.dailyXpDate === 'string' ? raw.dailyXpDate : null,
@@ -216,12 +227,31 @@ function addXp(state: Progress, amount: number, today: string): Progress {
   }
 }
 
+/** Days between the last practice and today with no practice at all. */
+function missedDays(state: Progress, today: string): number {
+  if (!state.lastPractice) return 0
+  return Math.max(0, daysBetween(state.lastPractice, today) - 1)
+}
+
+/**
+ * The streak as of today. Missed days that the freezes cover keep it alive; otherwise it
+ * has already ended, even before the next practice writes that down.
+ */
+export function currentStreak(state: Progress, today: string): number {
+  if (!state.lastPractice || state.streak === 0) return 0
+  return missedDays(state, today) <= state.freezes ? state.streak : 0
+}
+
 export function bumpStreak(state: Progress, today: string): Progress {
   if (state.lastPractice === today) return state
-  const continued = state.lastPractice === addDays(today, -1)
+  const missed = missedDays(state, today)
+  const kept = state.lastPractice !== null && state.streak > 0 && missed <= state.freezes
+  const streak = kept ? state.streak + 1 : 1
+  const freezes = (kept ? state.freezes - missed : state.freezes) + (streak % FREEZE_EVERY === 0 ? 1 : 0)
   return {
     ...state,
-    streak: continued ? state.streak + 1 : 1,
+    streak,
+    freezes: Math.min(MAX_FREEZES, Math.max(0, freezes)),
     lastPractice: today,
   }
 }

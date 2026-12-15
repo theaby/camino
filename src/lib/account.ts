@@ -93,6 +93,7 @@ export function guestContribution(baseline: Progress | null, current: Progress):
     progress: normalizeProgress({
       xp: Math.max(0, current.xp - baseline.xp),
       streak: practicedLater ? current.streak : 0,
+      freezes: current.freezes,
       lastPractice: practicedLater ? current.lastPractice : null,
       dailyXp: sameDaily ? Math.max(0, current.dailyXp - baseline.dailyXp) : current.dailyXp,
       dailyXpDate:
@@ -166,6 +167,7 @@ export function mergeAccount(remote: Progress, extra: Progress, isDelta: boolean
   return normalizeProgress({
     xp: combinedXp(remote, extra, isDelta),
     ...combinedStreak(remote, extra),
+    freezes: Math.max(remote.freezes, extra.freezes),
     ...daily,
     completedLessons: [...new Set([...remote.completedLessons, ...extra.completedLessons])],
     lessonStats,

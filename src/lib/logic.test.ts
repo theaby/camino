@@ -9,6 +9,7 @@ import {
   applyLessonResult,
   applyReviewResult,
   bumpStreak,
+  currentStreak,
   dailyXpOn,
   dueItemKeys,
   emptyProgress,
@@ -71,6 +72,26 @@ describe('streak and review scheduling', () => {
     expect(bumpStreak(first, '2026-11-04').streak).toBe(1)
     expect(bumpStreak(first, '2026-11-05').streak).toBe(2)
     expect(bumpStreak(first, '2026-11-07').streak).toBe(1)
+  })
+
+  it('earns a streak freeze every seven days and spends it on a missed day', () => {
+    let state = emptyProgress()
+    for (let day = 1; day <= 7; day++) state = bumpStreak(state, `2026-11-0${day}`)
+    expect(state).toMatchObject({ streak: 7, freezes: 1 })
+    expect(currentStreak(state, '2026-11-09')).toBe(7)
+    const kept = bumpStreak(state, '2026-11-09')
+    expect(kept).toMatchObject({ streak: 8, freezes: 0 })
+    expect(currentStreak(kept, '2026-11-11')).toBe(0)
+    expect(bumpStreak(kept, '2026-11-11')).toMatchObject({ streak: 1, freezes: 0 })
+  })
+
+  it('holds at most two freezes and resets when the gap is longer than the freezes', () => {
+    let state = emptyProgress()
+    for (let day = 1; day <= 21; day++) state = bumpStreak(state, addDays('2026-11-01', day - 1))
+    expect(state).toMatchObject({ streak: 21, freezes: 2 })
+    expect(bumpStreak(state, addDays(state.lastPractice!, 3))).toMatchObject({ streak: 22, freezes: 0 })
+    expect(bumpStreak(state, addDays(state.lastPractice!, 4))).toMatchObject({ streak: 1, freezes: 2 })
+    expect(sanitizeProgress({ freezes: 9 }).freezes).toBe(2)
   })
 
   it('schedules misses now, and brings back right answers too', () => {

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { isLessonUnlocked, levels, nextIncomplete, requiredLessons } from '../data/catalog'
-import { DAILY_GOAL, dailyXpOn, type Progress } from '../lib/progress'
+import { addDays, currentStreak, DAILY_GOAL, dailyXpOn, type Progress } from '../lib/progress'
 import { dueReviewKeys } from '../lib/review'
 import { navigate } from '../lib/route'
 import { CheckIcon, LockIcon } from './Icons'
@@ -35,7 +35,7 @@ export function PathScreen({ progress, today, companionMood, onCompanionIdle, on
                 ? `${done} of ${required.length} required lessons. Optional units do not block the path.`
                 : 'You finished the required path. Optional units and review stay open.'}
             </p>
-            {progress.streak > 0 ? <p className="hero-streak">{progress.streak} day streak</p> : <p className="hero-streak">Practice today to start a streak.</p>}
+            <p className="hero-streak">{streakLine(progress, today)}</p>
             {next ? (
               <button type="button" className="btn-primary hero-btn" onClick={() => navigate(`/lesson/${next.id}`)}>
                 {done === 0 ? 'Start' : 'Continue'} · {next.title}
@@ -197,3 +197,20 @@ function greeting(now = new Date()): { es: string; en: string } {
   if (hour < 19) return { es: 'Buenas tardes', en: 'Good afternoon' }
   return { es: 'Buenas noches', en: 'Good night' }
 }
+
+function streakLine(progress: Progress, today: string): string {
+  const streak = currentStreak(progress, today)
+  if (streak === 0) return 'Practice today to start a streak.'
+  const practicedToday = progress.lastPractice === today
+  const base = `${streak} day streak`
+  if (practicedToday) return `${base}. Done for today.`
+  if (progress.lastPractice && progress.lastPractice < today && progress.lastPractice !== yesterdayOf(today)) {
+    return `${base}. A streak freeze covered the day you missed. Practice today to keep it going.`
+  }
+  return `${base}. Practice today to keep it going.`
+}
+
+function yesterdayOf(today: string): string {
+  return addDays(today, -1)
+}
+

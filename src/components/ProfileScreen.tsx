@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { requiredLessons } from '../data/catalog'
 import type { SyncState } from '../lib/useSyncedProgress'
-import { dailyXpOn, DAILY_GOAL, type Progress } from '../lib/progress'
+import { currentStreak, dailyXpOn, DAILY_GOAL, FREEZE_EVERY, MAX_FREEZES, type Progress } from '../lib/progress'
 import { dueReviewKeys } from '../lib/review'
 import { navigate } from '../lib/route'
 
@@ -27,6 +27,7 @@ export function ProfileScreen({ progress, today, configured, email, syncState, o
   const required = requiredLessons()
   const cleared = required.filter((lesson) => progress.completedLessons.includes(lesson.id)).length
   const due = dueReviewKeys(progress, today).length
+  const streak = currentStreak(progress, today)
 
   useEffect(() => {
     const onPrompt = (event: Event) => {
@@ -44,7 +45,7 @@ export function ProfileScreen({ progress, today, configured, email, syncState, o
       <p className="lede">{profileLede(configured, email)}</p>
       <AccountCard configured={configured} email={email} syncState={syncState} onSignOut={onSignOut} />
       <div className="stats">
-        <Stat label="Streak" value={progress.streak === 1 ? '1 day' : `${progress.streak} days`} />
+        <Stat label="Streak" value={streak === 1 ? '1 day' : `${streak} days`} />
         <Stat label="XP" value={String(progress.xp)} />
         <Stat label="Lessons" value={`${cleared}/${required.length}`} />
         <Stat label="Due" value={String(due)} />
@@ -53,6 +54,16 @@ export function ProfileScreen({ progress, today, configured, email, syncState, o
         <h2>Daily goal</h2>
         <p>
           {dailyXpOn(progress, today)}/{DAILY_GOAL} XP today. One lesson is about 80 XP.
+        </p>
+      </section>
+      <section className="panel-card">
+        <h2>Streak freezes</h2>
+        <p>
+          {progress.freezes === 0
+            ? 'You have no streak freezes yet.'
+            : `You have ${progress.freezes} streak ${progress.freezes === 1 ? 'freeze' : 'freezes'}.`}{' '}
+          A freeze covers a day you miss, so the streak keeps going. You earn one every {FREEZE_EVERY} streak days and can
+          hold {MAX_FREEZES}.
         </p>
       </section>
       <section className="panel-card">

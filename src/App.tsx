@@ -16,6 +16,7 @@ import { useSyncedProgress } from './lib/useSyncedProgress'
 import {
   applyLessonResult,
   applyReviewResult,
+  currentStreak,
   dailyXpOn,
   DAILY_GOAL,
   grantLessons,
@@ -62,6 +63,7 @@ export function App() {
     route.name === 'review' ? 'review' : route.name === 'profile' || route.name === 'account' ? 'profile' : 'path'
   const today = todayISO()
   const due = dueReviewKeys(progress, today).length
+  const streak = currentStreak(progress, today)
   const inLesson = route.name === 'lesson'
   const inReviewRun = route.name === 'review' && reviewRun !== null
   const focused = inLesson || inReviewRun
@@ -100,10 +102,10 @@ export function App() {
                 <HomeMark className="brand" />
                 <div className="topbar-tools">
                   <div className="pills">
-                    {progress.streak > 0 ? (
+                    {streak > 0 ? (
                       <span className="pill">
                         <FlameIcon className="flame" />
-                        {progress.streak} day streak
+                        {streak} day streak
                       </span>
                     ) : null}
                     <span className="pill">{dailyXpOn(progress, today)}/{DAILY_GOAL} XP</span>
