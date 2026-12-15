@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getRedirectResult, onAuthStateChanged, signOut, type User } from 'firebase/auth'
-import { isLessonUnlocked, lessonById, lessonIdsBefore, requiredLessonsInLevel, vocab, vocabForIds } from './data/catalog'
+import { isLessonUnlocked, lessonById, lessonIdsBefore, requiredLessonsInLevel, vocab } from './data/catalog'
 import { AccountScreen } from './components/AccountScreen'
 import { LevelQuiz } from './components/LevelQuiz'
 import { PathScreen } from './components/PathScreen'
@@ -8,8 +8,8 @@ import { ProfileScreen } from './components/ProfileScreen'
 import { ReviewScreen } from './components/ReviewScreen'
 import { Session } from './components/Session'
 import { FlameIcon, LearnIcon, MarkIcon, PersonIcon, ReviewIcon } from './components/Icons'
-import { buildReviewExercises } from './lib/review'
-import { hashSeed } from './lib/shuffle'
+import { attemptSeed, orderForAttempt } from './lib/lessonOrder'
+import { buildReviewRun, dueReviewKeys } from './lib/review'
 import { getFirebase } from './lib/firebase'
 import { userInitials } from './lib/initials'
 import { useSyncedProgress } from './lib/useSyncedProgress'
@@ -18,7 +18,6 @@ import {
   applyReviewResult,
   dailyXpOn,
   DAILY_GOAL,
-  dueVocabIds,
   grantLessons,
   resetProgress,
   todayISO,
@@ -26,7 +25,17 @@ import {
   type SessionSummary,
 } from './lib/progress'
 import { navigate, readRoute, type Route } from './lib/route'
-import { placementItems, quizCleared, startingLevel, testOutItems } from './data/placement'
+import {
+  drawItems,
+  itemsForLevel,
+  placementItems,
+  PLACEMENT_PER_LEVEL,
+  startingLevel,
+  TEST_OUT_COUNT,
+  TEST_OUT_PASS,
+  testOutCleared,
+  testOutItems,
+} from './data/placement'
 import { CEFR_LEVELS, type CefrLevel } from './data/types'
 
 export function App() {
@@ -36,7 +45,7 @@ export function App() {
   const { progress, setProgress, syncState } = useSyncedProgress(user, authReady, configured)
   const [route, setRoute] = useState<Route>(() => readRoute())
   const [attempt, setAttempt] = useState(0)
-  const [reviewRun, setReviewRun] = useState<ReturnType<typeof buildReviewExercises> | null>(null)
+  const [reviewRun, setReviewRun] = useState<{ exercises: ReturnType<typeof buildReviewRun>; seed: number } | null>(null)
   const [companionMood, setCompanionMood] = useState<'idle' | 'celebrate'>('idle')
 
   useEffect(() => {
@@ -52,7 +61,7 @@ export function App() {
   const tab: 'path' | 'review' | 'profile' =
     route.name === 'review' ? 'review' : route.name === 'profile' || route.name === 'account' ? 'profile' : 'path'
   const today = todayISO()
-  const due = dueVocabIds(progress, today).length
+  const due = dueReviewKeys(progress, today).length
   const inLesson = route.name === 'lesson'
   const inReviewRun = route.name === 'review' && reviewRun !== null
   const focused = inLesson || inReviewRun
@@ -122,35 +131,14 @@ export function App() {
                 <ReviewScreen
                   progress={progress}
                   today={today}
-                  onStart={(ids) => {
-                    const items = vocabForIds(ids)
-                    setReviewRun(buildReviewExercises(items, vocab, hashSeed(`${today}:${ids.join(',')}`)))
+                  onStart={(keys) => {
+                    const seed = attemptSeed()
+                    setReviewRun({ exercises: buildReviewRun(keys, vocab, seed), seed })
                   }}
                 />
               ) : null}
               {route.name === 'placement' ? (
-                <LevelQuiz
-                  title="Placement"
-                  intro="Answer without looking things up. This only decides where you start."
-                  items={placementItems}
-                  summarize={(answers) => {
-                    const level = startingLevel(answers)
-                    if (level === 'A1') {
-                      return { title: 'Start at A1', body: 'The basics are still the right place. Nothing is skipped, and your XP stays put.' }
-                    }
-                    return {
-                      title: `Start at ${level}`,
-                      body: `Lessons before ${level} will be marked done. Your XP and review words stay as they are.`,
-                    }
-                  }}
-                  confirmLabel="Save and continue"
-                  onConfirm={(answers) => {
-                    const level = startingLevel(answers)
-                    setProgress((current) => grantLessons(current, lessonIdsBefore(level)))
-                    navigate('/')
-                  }}
-                  onCancel={() => navigate('/')}
-                />
+                <PlacementQuiz setProgress={setProgress} />
               ) : null}
               {route.name === 'test-out' ? (
                 <TestOut
@@ -211,7 +199,8 @@ export function App() {
         <Session
           key={`review-${attempt}`}
           title="Review"
-          exercises={reviewRun}
+          exercises={reviewRun.exercises}
+          seed={reviewRun.seed}
           heartsEnabled={false}
           sound={progress.sound}
           preview={(summary) => {
@@ -246,6 +235,14 @@ function LessonRoute({
   onRetry: () => void
 }) {
   const lesson = lessonById(lessonId)
+  // A new order and a new shuffle on every attempt. Timed papers keep their written order.
+  const run = useMemo(() => {
+    const seed = attemptSeed()
+    if (!lesson) return { exercises: [], seed }
+    const timedPaper = typeof lesson.timedSeconds === 'number' && lesson.timedSeconds > 0
+    return { exercises: timedPaper ? lesson.exercises : orderForAttempt(lesson.exercises, seed), seed }
+    // `attempt` changes on "Try again", which asks for a new order.
+  }, [lesson, attempt])
   if (!lesson) {
     return (
       <section className="panel narrow">
@@ -272,8 +269,10 @@ function LessonRoute({
     <Session
       key={`${lesson.id}-${attempt}`}
       title={lesson.title}
-      exercises={lesson.exercises}
+      exercises={run.exercises}
+      seed={run.seed}
       heartsEnabled={!timed}
+      repeatMisses={!timed}
       timedSeconds={timed}
       sound={progress.sound}
       preview={(summary) => {
@@ -307,8 +306,43 @@ function useAuth(configured: boolean): { user: User | null; authReady: boolean }
   return { user, authReady }
 }
 
+function PlacementQuiz({ setProgress }: { setProgress: (update: (current: Progress) => Progress) => void }) {
+  const [seed] = useState(attemptSeed)
+  const items = useMemo(() => drawItems(placementItems, PLACEMENT_PER_LEVEL, seed), [seed])
+  return (
+    <LevelQuiz
+      title="Placement"
+      intro="Answer without looking things up. This only decides where you start."
+      items={items}
+      seed={seed}
+      summarize={(answers) => {
+        const level = startingLevel(answers, items)
+        if (level === 'A1') {
+          return { title: 'Start at A1', body: 'The basics are still the right place. Nothing is skipped, and your XP stays put.' }
+        }
+        return {
+          title: `Start at ${level}`,
+          body: `Lessons before ${level} will be marked done. Your XP and review items stay as they are.`,
+        }
+      }}
+      confirmLabel="Save and continue"
+      onConfirm={(answers) => {
+        const level = startingLevel(answers, items)
+        setProgress((current) => grantLessons(current, lessonIdsBefore(level)))
+        navigate('/')
+      }}
+      onCancel={() => navigate('/')}
+    />
+  )
+}
+
 function TestOut({ level, onPass, onCancel }: { level: string; onPass: (ids: string[]) => void; onCancel: () => void }) {
   const known = CEFR_LEVELS.find((entry) => entry === level)
+  const [seed] = useState(attemptSeed)
+  const items = useMemo(
+    () => (known ? drawItems(itemsForLevel(testOutItems, known), TEST_OUT_COUNT, seed) : []),
+    [known, seed],
+  )
   if (!known) {
     return (
       <div className="panel">
@@ -319,21 +353,22 @@ function TestOut({ level, onPass, onCancel }: { level: string; onPass: (ids: str
       </div>
     )
   }
-  const items = testOutItems.filter((item) => item.level === known)
+  const needed = Math.ceil(items.length * TEST_OUT_PASS)
   return (
     <LevelQuiz
       title={`Test out of ${known}`}
-      intro="Three of four clears this level."
+      intro={`${needed} of ${items.length} clears this level.`}
       items={items}
+      seed={seed}
       summarize={(answers) => {
-        const passed = quizCleared(items, answers)
+        const passed = testOutCleared(items, answers)
         return passed
           ? { title: `${known} is done`, body: 'Those lessons are marked done. Your XP does not change.' }
           : { title: 'Not yet', body: `Stay with ${known} for now. Nothing is marked done.` }
       }}
       confirmLabel="Back to the path"
       onConfirm={(answers) => {
-        if (quizCleared(items, answers)) onPass(requiredLessonsInLevel(known as CefrLevel).map((lesson) => lesson.id))
+        if (testOutCleared(items, answers)) onPass(requiredLessonsInLevel(known as CefrLevel).map((lesson) => lesson.id))
         else onCancel()
       }}
       onCancel={onCancel}

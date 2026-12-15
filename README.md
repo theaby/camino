@@ -1,6 +1,6 @@
 # Camino
 
-A small, installable web app for speaking and reading Spanish a little every day. Lessons run in the browser. Without a Firebase project, progress stays in `localStorage` on that device. With Firebase configured, people can sign in and keep the same XP, streak, finished lessons, and review words on every device. Guest practice still works, and the first sign-in on a device folds that guest progress into the account.
+A small, installable web app for speaking and reading Spanish a little every day. Lessons run in the browser. Without a Firebase project, progress stays in `localStorage` on that device. With Firebase configured, people can sign in and keep the same XP, streak, finished lessons, and review cards on every device. Guest practice still works, and the first sign-in on a device folds that guest progress into the account.
 
 The course is a path of short lessons (about ten exercises): multiple choice, word banks, typing, matching, listening (Spanish text-to-speech), and speaking (speech recognition, with a skip when the browser cannot do it).
 
@@ -25,9 +25,19 @@ npm run preview
 
 The path runs from A1 through C2. The original twelve lessons stay first, with the same ids, so saved progress still lines up. Later lessons add the preterite and imperfect, future and conditional, perfect tenses, the subjunctive, C1 discourse, and a C2 mastery band (cohesion, idioms, genres, hedging, editing). Optional polish units cover light pronunciation drills, culture and sociocultural notes, voseo awareness, and timed DELE-style mock papers; they never block path progress. [CURRICULUM.md](CURRICULUM.md) maps each unit to its CEFR level and to the Instituto Cervantes Plan Curricular. Typed answers that leave out an accent still count, and the lesson says so. ñ stays ñ.
 
-`npm test` includes a course check: unique ids, answers that are actually among the options, word-bank tiles that include the answer, and vocabulary that is used. `npm run validate` runs that check on its own.
+`npm test` includes a course check: unique ids, answers that are actually among the options, word-bank tiles that include the answer, vocabulary that is used, and no wrong options that give the answer away (nonsense such as “Clarity is banned” or junk endings such as “dijo que ayer solo”). A wrong option should be a near miss: another tense, person, or mood, or a close word. `npm run validate` runs that check on its own.
 
-From the path, **Find your level** is a short placement check. It marks earlier levels done without changing XP. **Test out** does the same for one level, and needs two thirds of those items.
+From the path, **Find your level** is a short placement check: five items per level, drawn from a bank of ten. It marks earlier levels done without changing XP. **Test out** does the same for one level: ten items drawn from a bank of fourteen, and eight must be right. Each run draws a new set and shuffles the options.
+
+## How practice works
+
+- **Review covers everything you practice.** Every word you answer gets a review card, right or wrong. Word-bank, conjugation, and typed-sentence exercises get a card of their own, so whole sentences and verb forms come back too. Cards are scheduled with [FSRS](https://github.com/open-spaced-repetition/fsrs4anki/wiki/The-Algorithm) (v4.5 default weights): each item returns around the time you are likely to forget it, and a miss brings it back the same day. The scheduler is in [`src/lib/srs.ts`](src/lib/srs.ts).
+- **Misses come back in the lesson.** A missed exercise returns once at the end of the lesson, as on other language apps. The repeat does not change the score or XP. Timed mock papers do not repeat.
+- **Every attempt is shuffled.** Lesson order changes each time, but the first exercise that uses a word still comes before the others that use it. Answer options, word tiles, and match pairs are reshuffled too. Timed papers keep their written order.
+- **Replays pay less.** A lesson you have finished pays 3 XP per correct answer instead of 10, and no completion bonus.
+- **Audio is Latin American Spanish.** Listening and speaking prefer an es-MX, es-US, or es-419 voice and recognize speech as es-MX. Spain forms are named in the lessons, not practiced.
+
+Progress saved by older versions is upgraded when it loads. Each old review card keeps its due date and miss count. XP, streak, and finished lessons do not change.
 
 ## Add a unit
 
@@ -57,7 +67,7 @@ A typed answer that leaves out an accent still counts, and the lesson says so. `
 
 ## Accounts with Firebase
 
-Camino uses the Firebase Spark (free) plan: Authentication (email/password and Google) and one Cloud Firestore document per person at `users/{uid}`. That document is the same progress record as guest mode: XP, streak, finished lesson ids, and review words. Placement and test-out only add lesson ids, and those ids are written to the same document. The first sign-in folds the guest record in, including those ids, without adding XP for a lesson that was granted rather than played. Later sign-ins add only what changed on the device. Hearts are only for the lesson you’re in, so they are not stored.
+Camino uses the Firebase Spark (free) plan: Authentication (email/password and Google) and one Cloud Firestore document per person at `users/{uid}`. That document is the same progress record as guest mode: XP, streak, finished lesson ids, and review cards. Placement and test-out only add lesson ids, and those ids are written to the same document. The first sign-in folds the guest record in, including those ids, without adding XP for a lesson that was granted rather than played. Later sign-ins add only what changed on the device. Hearts are only for the lesson you’re in, so they are not stored.
 
 The public web config for project `camino-ce661` lives in [`src/lib/firebase-config.ts`](src/lib/firebase-config.ts). Production builds use it. A complete `VITE_FIREBASE_*` set, from the environment or from GitHub Actions variables, replaces it. `npm run dev` without those variables stays guest-only. `npm run dev:emulator` still talks to the local emulators.
 

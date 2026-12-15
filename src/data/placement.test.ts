@@ -2,8 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { isLessonUnlocked, lessonIdsBefore, requiredLessons, requiredLessonsInLevel } from './catalog'
 import { grantLessons } from '../lib/progress'
 import { emptyProgress } from '../lib/progress'
-import { placementItems, quizCleared, startingLevel, testOutItems, itemsForLevel } from './placement'
-import { validateCourse } from './validateCourse'
+import {
+  drawItems,
+  itemsForLevel,
+  placementItems,
+  PLACEMENT_PER_LEVEL,
+  quizCleared,
+  startingLevel,
+  TEST_OUT_COUNT,
+  testOutCleared,
+  testOutItems,
+} from './placement'
+import { CEFR_LEVELS } from './types'
+import { implausibleOptions, validateCourse } from './validateCourse'
 
 function answersFor(pattern: (level: string) => boolean): Record<string, string> {
   const answers: Record<string, string> = {}
@@ -51,18 +62,49 @@ describe('placement', () => {
     expect(startingLevel(answersFor(() => true))).toBe('C2')
   })
 
-  it('needs at least two thirds to test out of a level', () => {
-    const items = itemsForLevel(testOutItems, 'B1')
+  it('keeps two thirds for a placement level', () => {
+    const items = itemsForLevel(placementItems, 'B1').slice(0, 6)
     const right = Object.fromEntries(items.map((item) => [item.id, item.answer]))
-    expect(quizCleared(items, right)).toBe(true)
     const wrong = (item: (typeof items)[number]) => item.options.find((option) => option !== item.answer) ?? ''
-    // One miss still clears; miss enough that correct*3 < length*2 fails the gate.
-    const missOne = { ...right, [items[0]!.id]: wrong(items[0]!) }
-    expect(quizCleared(items, missOne)).toBe(true)
-    const fail: Record<string, string> = { ...right }
-    const needWrong = Math.floor(items.length / 3) + 1
-    for (let i = 0; i < needWrong; i++) fail[items[i]!.id] = wrong(items[i]!)
-    expect(quizCleared(items, fail)).toBe(false)
+    expect(quizCleared(items, right)).toBe(true)
+    expect(quizCleared(items, { ...right, [items[0]!.id]: wrong(items[0]!), [items[1]!.id]: wrong(items[1]!) })).toBe(true)
+    const three = { ...right, [items[0]!.id]: wrong(items[0]!), [items[1]!.id]: wrong(items[1]!), [items[2]!.id]: wrong(items[2]!) }
+    expect(quizCleared(items, three)).toBe(false)
+  })
+
+  it('needs eight of ten to test out of a level', () => {
+    const items = drawItems(itemsForLevel(testOutItems, 'B1'), TEST_OUT_COUNT, 42)
+    expect(items).toHaveLength(10)
+    const right = Object.fromEntries(items.map((item) => [item.id, item.answer]))
+    const wrong = (item: (typeof items)[number]) => item.options.find((option) => option !== item.answer) ?? ''
+    expect(testOutCleared(items, right)).toBe(true)
+    const missTwo = { ...right, [items[0]!.id]: wrong(items[0]!), [items[1]!.id]: wrong(items[1]!) }
+    expect(testOutCleared(items, missTwo)).toBe(true)
+    expect(testOutCleared(items, { ...missTwo, [items[2]!.id]: wrong(items[2]!) })).toBe(false)
+  })
+
+  it('draws a different set each run from a bank twice the size', () => {
+    for (const level of CEFR_LEVELS) {
+      expect(itemsForLevel(placementItems, level).length).toBeGreaterThanOrEqual(PLACEMENT_PER_LEVEL * 2)
+      expect(itemsForLevel(testOutItems, level).length).toBeGreaterThan(TEST_OUT_COUNT)
+    }
+    const runs = [1, 2, 3, 4].map((seed) => drawItems(placementItems, PLACEMENT_PER_LEVEL, seed))
+    for (const run of runs) {
+      expect(run).toHaveLength(PLACEMENT_PER_LEVEL * CEFR_LEVELS.length)
+      for (const level of CEFR_LEVELS) expect(itemsForLevel(run, level)).toHaveLength(PLACEMENT_PER_LEVEL)
+    }
+    expect(new Set(runs.map((run) => run.map((item) => item.id).join())).size).toBeGreaterThan(1)
+  })
+
+  it('has well-formed check items', () => {
+    const all = [...placementItems, ...testOutItems]
+    expect(new Set(all.map((item) => item.id)).size).toBe(all.length)
+    for (const item of all) {
+      expect(item.options, item.id).toContain(item.answer)
+      expect(new Set(item.options).size, item.id).toBe(item.options.length)
+      expect(item.options.length, item.id).toBe(4)
+      expect(item.id.includes(`-${item.level.toLowerCase()}-`), item.id).toBe(true)
+    }
   })
 
   it('includes deep-A1 notions in placement and test-out banks', () => {
@@ -126,5 +168,20 @@ describe('placement', () => {
 describe('course validation', () => {
   it('accepts the full path', () => {
     expect(validateCourse()).toEqual([])
+  })
+
+  it('flags wrong options that give the answer away', () => {
+    const flagged = implausibleOptions({
+      id: 'x',
+      type: 'listen',
+      phrase: 'Dicho planteamiento exige claridad',
+      answer: 'The aforementioned approach requires clarity',
+      options: ['The aforementioned approach requires clarity', 'Clarity is banned', 'Tone is rent', 'The approach lacks clarity'],
+      vocabIds: ['dicho'],
+    })
+    expect(flagged).toEqual(['Clarity is banned', 'Tone is rent'])
+    expect(
+      implausibleOptions({ id: 'y', type: 'choice', direction: 'en-es', prompt: 'he/she says that', answer: 'dice que', options: ['dice que', 'dijo que ayer solo', 'dudo que'], vocabIds: ['d'] }),
+    ).toEqual(['dijo que ayer solo'])
   })
 })

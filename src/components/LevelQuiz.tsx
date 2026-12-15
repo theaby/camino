@@ -12,9 +12,11 @@ type Props = {
   confirmLabel: string
   onConfirm: (answers: Record<string, string>) => void
   onCancel: () => void
+  /** Varies per run, so the answer is not in the same spot every time. */
+  seed: number
 }
 
-export function LevelQuiz({ title, intro, items, summarize, confirmLabel, onConfirm, onCancel }: Props) {
+export function LevelQuiz({ title, intro, items, summarize, confirmLabel, onConfirm, onCancel, seed }: Props) {
   const [index, setIndex] = useState(0)
   const [picked, setPicked] = useState<string | null>(null)
   const [checked, setChecked] = useState(false)
@@ -50,7 +52,7 @@ export function LevelQuiz({ title, intro, items, summarize, confirmLabel, onConf
   }
 
   const item = items[index]!
-  const options = shuffle(item.options, hashSeed(item.id))
+  const options = shuffle(item.options, hashSeed(`${item.id}:${seed}`))
   const correct = picked === item.answer
 
   return (

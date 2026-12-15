@@ -12,30 +12,33 @@ type Props = {
   onDraft: (draft: Draft | null) => void
   onSkip: () => void
   onRequestCheck: () => void
+  /** Changes with each attempt, so options and tiles are not in the same place every time. */
+  seed: number
 }
 
-export function ExerciseBody({ exercise, disabled, revealed, onDraft, onSkip, onRequestCheck }: Props) {
+export function ExerciseBody({ exercise, disabled, revealed, onDraft, onSkip, onRequestCheck, seed }: Props) {
   return (
     <div className="exercise" data-disabled={disabled ? 'true' : 'false'} data-exercise-type={exercise.type} data-exercise-id={exercise.id}>
       {exercise.type === 'choice' || exercise.type === 'listen' ? (
         <OptionsExercise
           exercise={exercise}
+          seed={seed}
           revealed={revealed}
           disabled={disabled}
           onDraft={onDraft}
         />
       ) : null}
-      {exercise.type === 'bank' ? <BankExercise exercise={exercise} onDraft={onDraft} /> : null}
+      {exercise.type === 'bank' ? <BankExercise exercise={exercise} seed={seed} onDraft={onDraft} /> : null}
       {exercise.type === 'type' ? (
         <TypeExercise exercise={exercise} disabled={disabled} onDraft={onDraft} onRequestCheck={onRequestCheck} />
       ) : null}
       {exercise.type === 'read' ? (
-        <ReadExercise exercise={exercise} revealed={revealed} disabled={disabled} onDraft={onDraft} />
+        <ReadExercise exercise={exercise} seed={seed} revealed={revealed} disabled={disabled} onDraft={onDraft} />
       ) : null}
       {exercise.type === 'conjugate' ? (
         <ConjugateExercise exercise={exercise} disabled={disabled} onDraft={onDraft} onRequestCheck={onRequestCheck} />
       ) : null}
-      {exercise.type === 'match' ? <MatchExercise exercise={exercise} onDraft={onDraft} /> : null}
+      {exercise.type === 'match' ? <MatchExercise exercise={exercise} seed={seed} onDraft={onDraft} /> : null}
       {exercise.type === 'speak' ? (
         <SpeakExercise exercise={exercise} disabled={disabled} onDraft={onDraft} onSkip={onSkip} />
       ) : null}
@@ -46,18 +49,20 @@ export function ExerciseBody({ exercise, disabled, revealed, onDraft, onSkip, on
 
 function OptionsExercise({
   exercise,
+  seed,
   revealed,
   disabled,
   onDraft,
 }: {
   exercise: Extract<Exercise, { type: 'choice' | 'listen' }>
+  seed: number
   revealed: Settlement | null
   disabled: boolean
   onDraft: (draft: Draft | null) => void
 }) {
   const options = useMemo(
-    () => shuffle(exercise.options, hashSeed(exercise.id)),
-    [exercise.id, exercise.options],
+    () => shuffle(exercise.options, hashSeed(`${exercise.id}:${seed}`)),
+    [exercise.id, exercise.options, seed],
   )
   const [selected, setSelected] = useState<string | null>(null)
   const [showPhrase, setShowPhrase] = useState(false)
@@ -123,14 +128,16 @@ function OptionsExercise({
 
 function BankExercise({
   exercise,
+  seed,
   onDraft,
 }: {
   exercise: Extract<Exercise, { type: 'bank' }>
+  seed: number
   onDraft: (draft: Draft | null) => void
 }) {
   const tiles = useMemo(() => {
-    return shuffle(exercise.tiles, hashSeed(exercise.id)).map((text, index) => ({ id: `${exercise.id}-${index}`, text }))
-  }, [exercise.id, exercise.tiles])
+    return shuffle(exercise.tiles, hashSeed(`${exercise.id}:${seed}`)).map((text, index) => ({ id: `${exercise.id}-${index}`, text }))
+  }, [exercise.id, exercise.tiles, seed])
   const [bank, setBank] = useState(tiles)
   const [picked, setPicked] = useState<typeof tiles>([])
 
@@ -220,18 +227,20 @@ function TypeExercise({
 
 function MatchExercise({
   exercise,
+  seed,
   onDraft,
 }: {
   exercise: Extract<Exercise, { type: 'match' }>
+  seed: number
   onDraft: (draft: Draft | null) => void
 }) {
   const columns = useMemo(() => {
     const entries = exercise.pairs.map((pair, index) => ({ index, es: pair.es, en: pair.en }))
     return {
-      es: shuffle(entries, hashSeed(`${exercise.id}-es`)),
-      en: shuffle(entries, hashSeed(`${exercise.id}-en`)),
+      es: shuffle(entries, hashSeed(`${exercise.id}-es:${seed}`)),
+      en: shuffle(entries, hashSeed(`${exercise.id}-en:${seed}`)),
     }
-  }, [exercise])
+  }, [exercise, seed])
   const [selected, setSelected] = useState<{ side: 'es' | 'en'; index: number } | null>(null)
   const [matched, setMatched] = useState<number[]>([])
   const [mistakes, setMistakes] = useState(0)
@@ -305,16 +314,18 @@ function MatchExercise({
 
 function ReadExercise({
   exercise,
+  seed,
   revealed,
   disabled,
   onDraft,
 }: {
   exercise: Extract<Exercise, { type: 'read' }>
+  seed: number
   revealed: Settlement | null
   disabled: boolean
   onDraft: (draft: Draft | null) => void
 }) {
-  const options = useMemo(() => shuffle(exercise.options, hashSeed(exercise.id)), [exercise.id, exercise.options])
+  const options = useMemo(() => shuffle(exercise.options, hashSeed(`${exercise.id}:${seed}`)), [exercise.id, exercise.options, seed])
   const [selected, setSelected] = useState<string | null>(null)
   const showResult = Boolean(revealed && !revealed.skipped)
   return (

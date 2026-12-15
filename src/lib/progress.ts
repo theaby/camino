@@ -1,4 +1,5 @@
 import type { Grade } from './grade'
+import { firstMemory, intervalFor, nextMemory } from './srs'
 
 export const STORAGE_KEY = 'camino.progress.v1'
 export const HEARTS_PER_LESSON = 5
@@ -6,12 +7,41 @@ export const DAILY_GOAL = 80
 export const XP_CORRECT = 10
 export const XP_LESSON_BONUS = 20
 export const XP_REVIEW = 5
+/** Replaying a finished lesson still counts, but pays less than learning it the first time. */
+export const XP_REPLAY_CORRECT = 3
+
+/** Review keys for sentence and grammar items start with this, then the exercise id. */
+export const EXERCISE_KEY_PREFIX = 'ex:'
+
+export function exerciseKey(exerciseId: string): string {
+  return `${EXERCISE_KEY_PREFIX}${exerciseId}`
+}
+
+export function isExerciseKey(key: string): boolean {
+  return key.startsWith(EXERCISE_KEY_PREFIX)
+}
+
+export function exerciseIdOf(key: string): string {
+  return key.slice(EXERCISE_KEY_PREFIX.length)
+}
 
 export type SrsCard = {
+  /**
+   * The item this card reviews: a vocabulary id, or `ex:<exercise id>` for a sentence or
+   * grammar item. The field keeps its old name so saved progress stays readable.
+   */
   vocabId: string
+  /** Days from the last answer to `due`. Zero after a miss. */
   interval: number
   due: string
   lapses: number
+  /** FSRS memory stability in days. */
+  stability: number
+  /** FSRS difficulty, 1 (easy) to 10 (hard). */
+  difficulty: number
+  reps: number
+  /** Day of the last graded answer. */
+  last: string
 }
 
 export type LessonStat = {
@@ -70,11 +100,12 @@ export function addDays(iso: string, days: number): string {
   return todayISO(date)
 }
 
-export function nextInterval(current: number): number {
-  if (current <= 0) return 1
-  if (current === 1) return 3
-  if (current < 7) return 7
-  return Math.min(current * 2, 45)
+export function daysBetween(from: string, to: string): number {
+  const [fy, fm, fd] = from.split('-').map(Number)
+  const [ty, tm, td] = to.split('-').map(Number)
+  const start = Date.UTC(fy!, (fm ?? 1) - 1, fd ?? 1)
+  const end = Date.UTC(ty!, (tm ?? 1) - 1, td ?? 1)
+  return Math.round((end - start) / 86_400_000)
 }
 
 export function dailyXpOn(progress: Progress, today: string): number {
@@ -85,6 +116,23 @@ function asNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
 }
 
+function positive(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
+}
+
+/**
+ * Cards saved before FSRS only had an interval and a lapse count. Give them a memory
+ * that matches their schedule, so nothing comes due earlier or later than it would have.
+ */
+function migratedMemory(interval: number, lapses: number): Pick<SrsCard, 'stability' | 'difficulty' | 'reps'> {
+  const start = firstMemory(interval > 0)
+  return {
+    stability: interval > 0 ? interval : start.stability,
+    difficulty: Math.min(10, start.difficulty + 0.75 * lapses),
+    reps: Math.max(1, lapses + (interval > 0 ? 1 : 0)),
+  }
+}
+
 function sanitizeCards(value: unknown): Record<string, SrsCard> {
   if (!value || typeof value !== 'object') return {}
   const cards: Record<string, SrsCard> = {}
@@ -92,11 +140,21 @@ function sanitizeCards(value: unknown): Record<string, SrsCard> {
     if (!raw || typeof raw !== 'object') continue
     const card = raw as Partial<SrsCard>
     if (typeof card.due !== 'string') continue
+    const interval = asNumber(card.interval)
+    const lapses = asNumber(card.lapses)
+    const stability = positive(card.stability)
+    const difficulty = positive(card.difficulty)
+    const memory =
+      stability !== null && difficulty !== null
+        ? { stability, difficulty: Math.min(10, Math.max(1, difficulty)), reps: Math.max(1, asNumber(card.reps)) }
+        : migratedMemory(interval, lapses)
     cards[key] = {
       vocabId: typeof card.vocabId === 'string' ? card.vocabId : key,
-      interval: asNumber(card.interval),
+      interval,
       due: card.due,
-      lapses: asNumber(card.lapses),
+      lapses,
+      ...memory,
+      last: typeof card.last === 'string' ? card.last : addDays(card.due, -interval),
     }
   }
   return cards
@@ -168,30 +226,38 @@ export function bumpStreak(state: Progress, today: string): Progress {
   }
 }
 
+/** One result per item: any miss in the round counts as a miss. */
+function collapseGrades(grades: readonly Grade[]): Map<string, boolean> {
+  const results = new Map<string, boolean>()
+  for (const grade of grades) results.set(grade.vocabId, (results.get(grade.vocabId) ?? true) && grade.correct)
+  return results
+}
+
+/**
+ * Schedule every graded item. Items answered right for the first time get a card too,
+ * so everything learned comes back for review, not only the misses.
+ */
 export function applyGrades(state: Progress, grades: readonly Grade[], today: string): Progress {
-  let cards = state.cards
-  for (const grade of grades) {
-    const existing = cards[grade.vocabId]
-    if (grade.correct) {
-      if (!existing) continue
-      const interval = nextInterval(existing.interval)
-      cards = {
-        ...cards,
-        [grade.vocabId]: { ...existing, interval, due: addDays(today, interval) },
-      }
-      continue
-    }
-    cards = {
-      ...cards,
-      [grade.vocabId]: {
-        vocabId: grade.vocabId,
-        interval: 0,
-        due: today,
-        lapses: (existing?.lapses ?? 0) + 1,
-      },
+  if (grades.length === 0) return state
+  const cards = { ...state.cards }
+  for (const [key, correct] of collapseGrades(grades)) {
+    const existing = cards[key]
+    const memory = existing
+      ? nextMemory(existing, correct, daysBetween(existing.last, today))
+      : firstMemory(correct)
+    const interval = correct ? intervalFor(memory.stability) : 0
+    cards[key] = {
+      vocabId: key,
+      interval,
+      due: addDays(today, interval),
+      lapses: (existing?.lapses ?? 0) + (correct ? 0 : 1),
+      stability: memory.stability,
+      difficulty: memory.difficulty,
+      reps: (existing?.reps ?? 0) + 1,
+      last: today,
     }
   }
-  return cards === state.cards ? state : { ...state, cards }
+  return { ...state, cards }
 }
 
 export function applyLessonResult(
@@ -201,8 +267,9 @@ export function applyLessonResult(
   today: string,
 ): { state: Progress; xpGained: number } {
   let next = applyGrades(state, summary.grades, today)
-  const firstClear = summary.outcome === 'complete' && !state.completedLessons.includes(lessonId)
-  const xpGained = summary.correct * XP_CORRECT + (firstClear ? XP_LESSON_BONUS : 0)
+  const replay = state.completedLessons.includes(lessonId)
+  const firstClear = summary.outcome === 'complete' && !replay
+  const xpGained = summary.correct * (replay ? XP_REPLAY_CORRECT : XP_CORRECT) + (firstClear ? XP_LESSON_BONUS : 0)
   next = addXp(next, xpGained, today)
   if (summary.graded > 0) next = bumpStreak(next, today)
   if (summary.outcome === 'complete' && !next.completedLessons.includes(lessonId)) {
@@ -253,22 +320,31 @@ export function resetProgress(previous: Progress): Progress {
   return { ...emptyProgress(), sound: previous.sound, welcomed: true }
 }
 
-export function dueVocabIds(progress: Progress, today: string): string[] {
+function byUrgency(a: SrsCard, b: SrsCard): number {
+  return b.lapses - a.lapses || a.due.localeCompare(b.due) || a.vocabId.localeCompare(b.vocabId)
+}
+
+/** Keys of every card due today or earlier, misses first. */
+export function dueItemKeys(progress: Progress, today: string): string[] {
   return Object.values(progress.cards)
     .filter((card) => card.due <= today)
-    .sort((a, b) => b.lapses - a.lapses || a.due.localeCompare(b.due) || a.vocabId.localeCompare(b.vocabId))
+    .sort(byUrgency)
     .map((card) => card.vocabId)
 }
 
-export function practiceVocabIds(progress: Progress, limit = 8): string[] {
+/** Cards to practice early when nothing is due: the soonest and the most missed. */
+export function practiceItemKeys(progress: Progress, limit = 8): string[] {
   return Object.values(progress.cards)
     .sort((a, b) => a.due.localeCompare(b.due) || b.lapses - a.lapses)
     .slice(0, limit)
     .map((card) => card.vocabId)
 }
 
+/** Vocabulary ids whose last answer in the round was wrong. */
 export function missedVocabIds(grades: readonly Grade[]): string[] {
   const last = new Map<string, boolean>()
-  for (const grade of grades) last.set(grade.vocabId, grade.correct)
+  for (const grade of grades) {
+    if (!isExerciseKey(grade.vocabId)) last.set(grade.vocabId, grade.correct)
+  }
   return [...last.entries()].filter(([, correct]) => !correct).map(([id]) => id)
 }

@@ -1,5 +1,5 @@
 import { levels, vocab } from './levels'
-import type { CefrLevel, Lesson, Level, Unit, Vocab } from './types'
+import type { CefrLevel, Exercise, Lesson, Level, Unit, Vocab } from './types'
 
 export const vocabById = new Map<string, Vocab>(vocab.map((entry) => [entry.id, entry]))
 
@@ -17,6 +17,10 @@ export function requiredLessons(): Lesson[] {
     .filter((unit) => !unit.optional)
     .flatMap((unit) => unit.lessons)
 }
+
+export const exerciseById = new Map<string, Exercise>(
+  allLessons().flatMap((lesson) => lesson.exercises.map((exercise) => [exercise.id, exercise] as const)),
+)
 
 export function lessonById(id: string): Lesson | undefined {
   return allLessons().find((lesson) => lesson.id === id)

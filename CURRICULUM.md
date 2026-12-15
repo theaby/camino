@@ -8,7 +8,7 @@ Camino’s path follows the CEFR bands A1–C2. Topic labels come from the Insti
 
 PCIC does not publish five separate inventories. It publishes three bands — A1–A2, B1–B2, and C1–C2 — and, inside a band, marks many items for the lower or the higher level. This file names the PCIC section and then says which CEFR level the unit actually teaches.
 
-The course uses a neutral standard: *tú* for one person, and *ustedes* for you-all. When a form belongs mainly to Spain or mainly to the Americas, the lesson names it. It does not mix the two without a note. Examples already in the lessons: *el billete* and *el boleto*; *vosotros* beside *ustedes*; the present perfect for “today” in Spain and the preterite for the same idea in much of Latin America.
+The course teaches Latin American Spanish: *tú* for one person, and *ustedes* for you-all. Listening and speaking use a Latin American voice (es-MX, es-US, or es-419 where the device has one). When a form belongs mainly to Spain or mainly to the Americas, the lesson names it. It does not mix the two without a note. Examples already in the lessons: *el billete* and *el boleto*; *vosotros* beside *ustedes*; the present perfect for “today” in Spain and the preterite for the same idea in much of Latin America.
 
 Reading and listening use a DELE-style question where a short text can carry it: a sign, a message, or a notice at A1–A2, and a specific detail, a plan, a claim, or a stance at B1–C2. Other exercises stay translation, matching, and conjugation. Task labels such as “Lectura · Cartel” mark the DELE-style items.
 
@@ -142,4 +142,4 @@ These PCIC areas are real, and this path does not teach them as full inventories
 - Intercultural skills (inventory 12) and learning procedures (13) as dedicated courses. Culture (10) and sociocultural (11) appear as optional units only.
 - Productive *voseo*. The optional **Voseo awareness** unit teaches recognition; Camino still practices *tú* / *ustedes*, with *vosotros* named for Spain.
 
-Placement and test-out only mark required lessons complete. They do not add XP.
+Placement and test-out only mark required lessons complete. They do not add XP. Placement draws five items per level from a bank of ten. Test-out draws ten items from a bank of fourteen for that level and needs eight right.

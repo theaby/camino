@@ -35,22 +35,37 @@ export function canSpeak(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window
 }
 
+/**
+ * Camino teaches Latin American Spanish. Prefer a Mexican, US, or pan-Latin-American voice,
+ * then any Spanish voice that is not from Spain, then whatever Spanish voice exists.
+ */
+export const SPEECH_LANG = 'es-MX'
+const PREFERRED_VOICES = ['es-mx', 'es-us', 'es-419'] as const
+
+export function pickSpanishVoice<T extends { lang: string }>(voices: readonly T[]): T | undefined {
+  const lang = (voice: T) => voice.lang.toLowerCase().replace('_', '-')
+  for (const preferred of PREFERRED_VOICES) {
+    const match = voices.find((voice) => lang(voice).startsWith(preferred))
+    if (match) return match
+  }
+  return (
+    voices.find((voice) => lang(voice).startsWith('es-') && !lang(voice).startsWith('es-es')) ??
+    voices.find((voice) => lang(voice).startsWith('es'))
+  )
+}
+
 function spanishVoice(): SpeechSynthesisVoice | undefined {
   if (!canSpeak()) return undefined
-  const voices = window.speechSynthesis.getVoices()
-  return (
-    voices.find((voice) => voice.lang.toLowerCase().startsWith('es-es')) ??
-    voices.find((voice) => voice.lang.toLowerCase().startsWith('es'))
-  )
+  return pickSpanishVoice(window.speechSynthesis.getVoices())
 }
 
 export function speakSpanish(text: string): void {
   if (!canSpeak()) return
   window.speechSynthesis.cancel()
   const utterance = new SpeechSynthesisUtterance(text)
-  utterance.lang = 'es-ES'
-  utterance.rate = 0.92
   const voice = spanishVoice()
+  utterance.lang = voice?.lang ?? SPEECH_LANG
+  utterance.rate = 0.92
   if (voice) utterance.voice = voice
   window.speechSynthesis.speak(utterance)
 }
@@ -68,7 +83,7 @@ export function startRecognition(handlers: {
   const Ctor = recognitionCtor()
   if (!Ctor) return null
   const recognition = new Ctor()
-  recognition.lang = 'es-ES'
+  recognition.lang = SPEECH_LANG
   recognition.interimResults = true
   recognition.continuous = false
   recognition.onresult = (event) => {
