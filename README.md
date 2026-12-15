@@ -150,7 +150,7 @@ One-time setup:
    npx firebase functions:secrets:set VAPID_PRIVATE_KEY
    ```
 
-3. Put the public key in `VAPID_PUBLIC_KEY` in [`src/lib/push.ts`](src/lib/push.ts) and commit it (it is public), or set a `VITE_VAPID_PUBLIC_KEY` Actions variable. Until one of these is set, the Push reminder switch stays hidden.
+3. Put the public key in `VAPID_PUBLIC_KEY` in [`src/lib/push.ts`](src/lib/push.ts) (it is public; camino-ce661's key is already there), or set a `VITE_VAPID_PUBLIC_KEY` Actions variable. Without a public key, the Push reminder switch stays hidden.
 4. Deploy the function, rules and index:
 
    ```bash

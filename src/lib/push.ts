@@ -11,7 +11,7 @@ import { msUntil } from './reminders'
  * Public VAPID key for the reminder server, base64url. Safe to ship. Pairs with the
  * VAPID_PRIVATE_KEY secret on the server. VITE_VAPID_PUBLIC_KEY overrides it.
  */
-export const VAPID_PUBLIC_KEY = ''
+export const VAPID_PUBLIC_KEY = 'BC3XlDlivSeGTrj0bZJ_icOW4yhKXK_cIMvWxvlqf9f0sYYSqFYNIslrwZNA35tMf-zDZuVRILr87RxhA1xPajs'
 
 export function vapidPublicKey(): string {
   return import.meta.env.VITE_VAPID_PUBLIC_KEY?.trim() || VAPID_PUBLIC_KEY
